@@ -1,0 +1,30 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# SQLite & local dev storage
+*.db
+*.db-shm
+*.db-wal
+/data/
+
+# Env
+.env
+.env.local
+
+# Node / Web
+/web/node_modules/
+/web/dist/
+/web/.vite/
+
+# OS & Editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Impeccable local transient files
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/build/
+.impeccable/config.local.json

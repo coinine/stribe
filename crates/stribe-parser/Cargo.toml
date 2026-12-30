@@ -1,0 +1,22 @@
+[package]
+name = "stribe-parser"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Pure-Rust mobile package parser for Android (.apk), iOS (.ipa), and HarmonyOS (.hap/.app)"
+
+[dependencies]
+stribe-core.workspace = true
+crc32fast.workspace = true
+flate2.workspace = true
+json5.workspace = true
+plist.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

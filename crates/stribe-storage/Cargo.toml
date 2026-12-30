@@ -1,0 +1,30 @@
+[package]
+name = "stribe-storage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "S3-compatible (OSS/COS/MinIO/R2/AWS) and local filesystem ObjectStorage adapters for Stribe"
+
+[dependencies]
+stribe-core.workspace = true
+async-trait.workspace = true
+bytes.workspace = true
+chrono.workspace = true
+futures.workspace = true
+hex.workspace = true
+hmac.workspace = true
+http.workspace = true
+percent-encoding.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+axum.workspace = true

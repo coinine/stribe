@@ -1,0 +1,79 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/stribe-core",
+    "crates/stribe-parser",
+    "crates/stribe-storage",
+    "crates/stribe-db",
+    "crates/stribe-mcp",
+    "crates/stribe-server",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "Apache-2.0"
+repository = "https://github.com/coinine/stribe"
+
+[workspace.dependencies]
+# Internal crates
+stribe-core = { path = "crates/stribe-core" }
+stribe-parser = { path = "crates/stribe-parser" }
+stribe-storage = { path = "crates/stribe-storage" }
+stribe-db = { path = "crates/stribe-db" }
+stribe-mcp = { path = "crates/stribe-mcp" }
+
+# Async & HTTP
+tokio = { version = "1", features = ["full"] }
+axum = { version = "0.8", features = ["multipart", "macros"] }
+axum-extra = { version = "0.10", features = ["cookie"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["trace", "cors", "limit", "set-header", "compression-gzip"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json", "multipart"] }
+http = "1"
+bytes = "1"
+futures = "0.3"
+tokio-util = { version = "0.7", features = ["io"] }
+
+# Persistence
+sqlx = { version = "0.8", features = ["runtime-tokio", "sqlite", "migrate", "chrono"] }
+
+# Serialization & Error handling
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+anyhow = "1"
+async-trait = "0.1"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "v7", "serde"] }
+
+# Crypto & Security
+argon2 = { version = "0.5", features = ["std", "password-hash"] }
+sha2 = "0.10"
+hmac = "0.12"
+hex = "0.4"
+rand_core = { version = "0.6", features = ["getrandom"] }
+
+# Package Parsing
+zip = { version = "2", default-features = false, features = ["deflate"] }
+plist = "1"
+flate2 = "1"
+crc32fast = "1"
+json5 = "0.4"
+
+# Utilities & CLI
+url = "2"
+percent-encoding = "2"
+tempfile = "3"
+rust-embed = { version = "8", features = ["interpolate-folder-path"] }
+mime_guess = "2"
+clap = { version = "4", features = ["derive", "env"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+opt-level = 3

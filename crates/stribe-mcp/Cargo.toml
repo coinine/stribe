@@ -1,0 +1,24 @@
+[package]
+name = "stribe-mcp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Model Context Protocol (MCP) JSON-RPC 2.0 server for AI-native Stribe operations"
+
+[dependencies]
+stribe-core.workspace = true
+chrono.workspace = true
+percent-encoding.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+stribe-db.workspace = true
+async-trait.workspace = true
+bytes.workspace = true
+futures.workspace = true
+tempfile.workspace = true
+tokio.workspace = true

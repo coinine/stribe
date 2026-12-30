@@ -1,0 +1,49 @@
+[package]
+name = "stribe-server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Stribe HTTP API, public tri-platform OTA distribution, MCP HTTP endpoint, embedded web UI, and CLI"
+
+[[bin]]
+name = "stribe"
+path = "src/main.rs"
+
+[dependencies]
+stribe-core.workspace = true
+stribe-parser.workspace = true
+stribe-storage.workspace = true
+stribe-db.workspace = true
+stribe-mcp.workspace = true
+
+anyhow.workspace = true
+axum.workspace = true
+axum-extra.workspace = true
+bytes.workspace = true
+chrono.workspace = true
+clap.workspace = true
+futures.workspace = true
+hex.workspace = true
+hmac.workspace = true
+http.workspace = true
+mime_guess.workspace = true
+percent-encoding.workspace = true
+reqwest.workspace = true
+rust-embed.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tower.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+http-body-util = "0.1"
+zip.workspace = true

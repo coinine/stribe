@@ -1,0 +1,573 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* ============================================================================
+ * Stribe Design Tokens — Cloudflare Precision x Cove (base-rhea) Clarity
+ * Supports system default + explicit light/dark override via <meta name="color-scheme">
+ * ============================================================================ */
+:root {
+  color-scheme: light dark;
+
+  /* Raw light palette */
+  --st-canvas-light: #f7f8fa;
+  --st-surface-light: #ffffff;
+  --st-sidebar-light: #f3f5f8;
+  --st-subtle-light: #eef2f6;
+  --st-hover-light: #e7ecf3;
+  --st-border-light: #e2e7ef;
+  --st-border-strong-light: #cbd5e1;
+  --st-ink-light: #0f172a;
+  --st-ink-secondary-light: #475569;
+  --st-ink-muted-light: #526074;
+  --st-brand-light: #c9440d;
+  --st-brand-hover-light: #b33b0a;
+  --st-brand-mark-light: #d94e14;
+  --st-brand-ink-light: #ffffff;
+  --st-brand-soft-light: #fff3ed;
+  --st-brand-soft-ink-light: #a63407;
+  --st-cobalt-light: #0051c3;
+  --st-cobalt-hover-light: #003e96;
+  --st-cobalt-soft-light: #edf4ff;
+  --st-success-light: #117a37;
+  --st-success-soft-light: #ecfdf3;
+  --st-warning-light: #9a5b04;
+  --st-warning-soft-light: #fef7e6;
+  --st-danger-light: #b91c1c;
+  --st-danger-hover-light: #991b1b;
+  --st-danger-soft-light: #fef2f2;
+  --st-scroll-track-light: #f1f4f8;
+  --st-scroll-thumb-light: #94a3b8;
+
+  /* Raw dark palette */
+  --st-canvas-dark: #0b0e14;
+  --st-surface-dark: #121721;
+  --st-sidebar-dark: #0e121a;
+  --st-subtle-dark: #182030;
+  --st-hover-dark: #202a3d;
+  --st-border-dark: rgba(255, 255, 255, 0.09);
+  --st-border-strong-dark: rgba(255, 255, 255, 0.17);
+  --st-ink-dark: #f1f5f9;
+  --st-ink-secondary-dark: #a6b4c8;
+  --st-ink-muted-dark: #8c9bb3;
+  --st-brand-dark: #f97316;
+  --st-brand-hover-dark: #fb923c;
+  --st-brand-mark-dark: #f97316;
+  --st-brand-ink-dark: #0b0e14;
+  --st-brand-soft-dark: rgba(249, 115, 22, 0.15);
+  --st-brand-soft-ink-dark: #fdba74;
+  --st-cobalt-dark: #60a5fa;
+  --st-cobalt-hover-dark: #93c5fd;
+  --st-cobalt-soft-dark: rgba(96, 165, 250, 0.14);
+  --st-success-dark: #4ade80;
+  --st-success-soft-dark: rgba(74, 222, 128, 0.13);
+  --st-warning-dark: #fbbf24;
+  --st-warning-soft-dark: rgba(251, 191, 36, 0.14);
+  --st-danger-dark: #f87171;
+  --st-danger-hover-dark: #fca5a5;
+  --st-danger-soft-dark: rgba(248, 113, 113, 0.15);
+  --st-scroll-track-dark: #0e121a;
+  --st-scroll-thumb-dark: #475569;
+
+  /* Default (light) semantic tokens — fallback for older browsers */
+  --st-canvas: var(--st-canvas-light);
+  --st-surface: var(--st-surface-light);
+  --st-sidebar: var(--st-sidebar-light);
+  --st-subtle: var(--st-subtle-light);
+  --st-hover: var(--st-hover-light);
+  --st-border: var(--st-border-light);
+  --st-border-strong: var(--st-border-strong-light);
+  --st-ink: var(--st-ink-light);
+  --st-ink-secondary: var(--st-ink-secondary-light);
+  --st-ink-muted: var(--st-ink-muted-light);
+  --st-brand: var(--st-brand-light);
+  --st-brand-hover: var(--st-brand-hover-light);
+  --st-brand-mark: var(--st-brand-mark-light);
+  --st-brand-ink: var(--st-brand-ink-light);
+  --st-brand-soft: var(--st-brand-soft-light);
+  --st-brand-soft-ink: var(--st-brand-soft-ink-light);
+  --st-cobalt: var(--st-cobalt-light);
+  --st-cobalt-hover: var(--st-cobalt-hover-light);
+  --st-cobalt-soft: var(--st-cobalt-soft-light);
+  --st-success: var(--st-success-light);
+  --st-success-soft: var(--st-success-soft-light);
+  --st-warning: var(--st-warning-light);
+  --st-warning-soft: var(--st-warning-soft-light);
+  --st-danger: var(--st-danger-light);
+  --st-danger-hover: var(--st-danger-hover-light);
+  --st-danger-soft: var(--st-danger-soft-light);
+  --st-scroll-track: var(--st-scroll-track-light);
+  --st-scroll-thumb: var(--st-scroll-thumb-light);
+
+  /* Reflect <meta name="color-scheme"> override back onto :root color-scheme */
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    --st-canvas: var(--st-canvas-dark);
+    --st-surface: var(--st-surface-dark);
+    --st-sidebar: var(--st-sidebar-dark);
+    --st-subtle: var(--st-subtle-dark);
+    --st-hover: var(--st-hover-dark);
+    --st-border: var(--st-border-dark);
+    --st-border-strong: var(--st-border-strong-dark);
+    --st-ink: var(--st-ink-dark);
+    --st-ink-secondary: var(--st-ink-secondary-dark);
+    --st-ink-muted: var(--st-ink-muted-dark);
+    --st-brand: var(--st-brand-dark);
+    --st-brand-hover: var(--st-brand-hover-dark);
+    --st-brand-mark: var(--st-brand-mark-dark);
+    --st-brand-ink: var(--st-brand-ink-dark);
+    --st-brand-soft: var(--st-brand-soft-dark);
+    --st-brand-soft-ink: var(--st-brand-soft-ink-dark);
+    --st-cobalt: var(--st-cobalt-dark);
+    --st-cobalt-hover: var(--st-cobalt-hover-dark);
+    --st-cobalt-soft: var(--st-cobalt-soft-dark);
+    --st-success: var(--st-success-dark);
+    --st-success-soft: var(--st-success-soft-dark);
+    --st-warning: var(--st-warning-dark);
+    --st-warning-soft: var(--st-warning-soft-dark);
+    --st-danger: var(--st-danger-dark);
+    --st-danger-hover: var(--st-danger-hover-dark);
+    --st-danger-soft: var(--st-danger-soft-dark);
+    --st-scroll-track: var(--st-scroll-track-dark);
+    --st-scroll-thumb: var(--st-scroll-thumb-dark);
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --st-canvas: light-dark(var(--st-canvas-light), var(--st-canvas-dark));
+    --st-surface: light-dark(var(--st-surface-light), var(--st-surface-dark));
+    --st-sidebar: light-dark(var(--st-sidebar-light), var(--st-sidebar-dark));
+    --st-subtle: light-dark(var(--st-subtle-light), var(--st-subtle-dark));
+    --st-hover: light-dark(var(--st-hover-light), var(--st-hover-dark));
+    --st-border: light-dark(var(--st-border-light), var(--st-border-dark));
+    --st-border-strong: light-dark(var(--st-border-strong-light), var(--st-border-strong-dark));
+    --st-ink: light-dark(var(--st-ink-light), var(--st-ink-dark));
+    --st-ink-secondary: light-dark(var(--st-ink-secondary-light), var(--st-ink-secondary-dark));
+    --st-ink-muted: light-dark(var(--st-ink-muted-light), var(--st-ink-muted-dark));
+    --st-brand: light-dark(var(--st-brand-light), var(--st-brand-dark));
+    --st-brand-hover: light-dark(var(--st-brand-hover-light), var(--st-brand-hover-dark));
+    --st-brand-mark: light-dark(var(--st-brand-mark-light), var(--st-brand-mark-dark));
+    --st-brand-ink: light-dark(var(--st-brand-ink-light), var(--st-brand-ink-dark));
+    --st-brand-soft: light-dark(var(--st-brand-soft-light), var(--st-brand-soft-dark));
+    --st-brand-soft-ink: light-dark(var(--st-brand-soft-ink-light), var(--st-brand-soft-ink-dark));
+    --st-cobalt: light-dark(var(--st-cobalt-light), var(--st-cobalt-dark));
+    --st-cobalt-hover: light-dark(var(--st-cobalt-hover-light), var(--st-cobalt-hover-dark));
+    --st-cobalt-soft: light-dark(var(--st-cobalt-soft-light), var(--st-cobalt-soft-dark));
+    --st-success: light-dark(var(--st-success-light), var(--st-success-dark));
+    --st-success-soft: light-dark(var(--st-success-soft-light), var(--st-success-soft-dark));
+    --st-warning: light-dark(var(--st-warning-light), var(--st-warning-dark));
+    --st-warning-soft: light-dark(var(--st-warning-soft-light), var(--st-warning-soft-dark));
+    --st-danger: light-dark(var(--st-danger-light), var(--st-danger-dark));
+    --st-danger-hover: light-dark(var(--st-danger-hover-light), var(--st-danger-hover-dark));
+    --st-danger-soft: light-dark(var(--st-danger-soft-light), var(--st-danger-soft-dark));
+    --st-scroll-track: light-dark(var(--st-scroll-track-light), var(--st-scroll-track-dark));
+    --st-scroll-thumb: light-dark(var(--st-scroll-thumb-light), var(--st-scroll-thumb-dark));
+  }
+
+  /* Browser surfaces — never transition scrollbar-color (WebKit flicker bug) */
+  scrollbar-color: var(--st-scroll-thumb) var(--st-scroll-track);
+  accent-color: var(--st-cobalt);
+}
+
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--st-scroll-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--st-scroll-thumb);
+    border-radius: 9999px;
+    border: 2px solid var(--st-scroll-track);
+  }
+}
+
+html,
+body {
+  background-color: var(--st-canvas);
+  color: var(--st-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  caret-color: var(--st-brand);
+}
+
+::selection {
+  background-color: var(--st-cobalt-soft);
+  color: var(--st-cobalt);
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+a {
+  text-underline-offset: 0.18em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* ============================================================================
+ * Reusable Stribe Precision Primitives
+ * ============================================================================ */
+.st-surface {
+  background-color: var(--st-surface);
+  border: 1px solid var(--st-border);
+}
+
+.st-input,
+.st-select,
+.st-textarea {
+  width: 100%;
+  background-color: var(--st-surface);
+  color: var(--st-ink);
+  border: 1px solid var(--st-border-strong);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.st-input::placeholder,
+.st-textarea::placeholder {
+  color: var(--st-ink-muted);
+}
+
+.st-input:focus-visible,
+.st-select:focus-visible,
+.st-textarea:focus-visible,
+button:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--st-cobalt);
+  outline-offset: 2px;
+}
+
+/* Validate input only after user interaction (:user-invalid + fallback) */
+.st-input:is(:user-invalid, .user-invalid-fallback),
+.st-select:is(:user-invalid, .user-invalid-fallback),
+.st-textarea:is(:user-invalid, .user-invalid-fallback) {
+  border-color: var(--st-danger);
+  background-color: var(--st-danger-soft);
+}
+
+.field-error {
+  display: none;
+  color: var(--st-danger);
+  font-size: 0.8125rem;
+  margin-top: 0.35rem;
+  line-height: 1.35;
+}
+
+:is(.st-input, .st-select, .st-textarea):is(:user-invalid, .user-invalid-fallback) + .field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+}
+
+.st-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background-color: var(--st-brand);
+  color: var(--st-brand-ink);
+  font-weight: 600;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.5rem;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 140ms ease, opacity 140ms ease, transform 120ms ease;
+}
+
+.st-btn-primary:hover:not(:disabled) {
+  background-color: var(--st-brand-hover);
+}
+
+.st-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.st-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background-color: var(--st-surface);
+  color: var(--st-ink);
+  font-weight: 500;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  padding: 0.5rem 0.85rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--st-border-strong);
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.st-btn-secondary:hover:not(:disabled) {
+  background-color: var(--st-subtle);
+}
+
+.st-btn-secondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.st-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  background-color: transparent;
+  color: var(--st-ink-secondary);
+  font-weight: 500;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  padding: 0.4rem 0.65rem;
+  border-radius: 0.5rem;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.st-btn-ghost:hover:not(:disabled) {
+  background-color: var(--st-subtle);
+  color: var(--st-ink);
+}
+
+.st-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background-color: var(--st-danger);
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.5rem;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 140ms ease, opacity 140ms ease;
+}
+
+.st-btn-danger:hover:not(:disabled) {
+  background-color: var(--st-danger-hover);
+}
+
+/* ============================================================================
+ * Native <dialog> Modal — overscroll containment & top-layer presentation
+ * Never set display unconditionally on dialog; scope to dialog[open]
+ * ============================================================================ */
+dialog.st-dialog {
+  padding: 0;
+  margin: auto;
+  border: 1px solid var(--st-border-strong);
+  border-radius: 0.75rem;
+  background-color: var(--st-surface);
+  color: var(--st-ink);
+  width: min(calc(100vw - 2rem), var(--dialog-max-w, 34rem));
+  max-height: calc(100dvh - 2.5rem);
+  box-shadow: 0 20px 50px -12px rgba(11, 14, 20, 0.35);
+}
+
+dialog.st-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.st-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.st-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(11, 14, 20, 0.54);
+  backdrop-filter: blur(2px);
+}
+
+/* ============================================================================
+ * Responsive Data Table — Container Query Stacked Cards (< 640px)
+ * ============================================================================ */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+  background-color: var(--st-surface);
+  border: 1px solid var(--st-border);
+  border-radius: 0.625rem;
+}
+
+.table-wrapper table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+.table-wrapper thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background-color: var(--st-sidebar);
+}
+
+.table-wrapper thead th {
+  padding: 0.65rem 0.9rem;
+  font-weight: 600;
+  font-size: 0.75rem;
+  color: var(--st-ink-secondary);
+  border-bottom: 1px solid var(--st-border);
+  white-space: nowrap;
+}
+
+.table-wrapper tbody tr {
+  transition: background-color 110ms ease;
+}
+
+.table-wrapper tbody tr:hover {
+  background-color: var(--st-subtle);
+}
+
+.table-wrapper tbody th,
+.table-wrapper tbody td {
+  padding: 0.75rem 0.9rem;
+  border-bottom: 1px solid var(--st-border);
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-wrapper tbody th {
+  font-weight: 600;
+  color: var(--st-ink);
+}
+
+.table-wrapper tbody tr:last-child th,
+.table-wrapper tbody tr:last-child td {
+  border-bottom: none;
+}
+
+@container (width < 640px) {
+  .table-wrapper {
+    border: none;
+    background: transparent;
+    overflow: visible;
+  }
+
+  .table-wrapper table,
+  .table-wrapper thead,
+  .table-wrapper tbody,
+  .table-wrapper tr,
+  .table-wrapper th,
+  .table-wrapper td {
+    display: block;
+  }
+
+  .table-wrapper thead {
+    display: none;
+  }
+
+  .table-wrapper tbody tr {
+    background-color: var(--st-surface);
+    border: 1px solid var(--st-border);
+    border-radius: 0.625rem;
+    margin-block-end: 0.75rem;
+    overflow: hidden;
+  }
+
+  .table-wrapper tbody tr:hover {
+    background-color: var(--st-surface);
+  }
+
+  .table-wrapper tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    background-color: var(--st-sidebar);
+    border-bottom: 1px solid var(--st-border);
+    padding: 0.65rem 0.85rem;
+  }
+
+  .table-wrapper tbody td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 0.85rem;
+    border-bottom: 1px solid var(--st-border);
+  }
+
+  .table-wrapper tbody td:last-child {
+    border-bottom: none;
+  }
+
+  .table-wrapper tbody td::before {
+    content: var(--cell-label);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--st-ink-secondary);
+    flex-shrink: 0;
+    padding-top: 0.1rem;
+  }
+}
+
+/* Smooth deliberate entrance for route content */
+@keyframes st-fade-in {
+  from {
+    opacity: 0.65;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.st-page-enter {
+  animation: st-fade-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-page-enter {
+    animation: none;
+  }
+}

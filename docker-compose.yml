@@ -1,0 +1,49 @@
+services:
+  stribe:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ghcr.io/coinine/stribe:latest
+    container_name: stribe
+    restart: unless-stopped
+    ports:
+      - "${STRIBE_PORT:-8080}:8080"
+    environment:
+      STRIBE_BIND_ADDR: "0.0.0.0:8080"
+      STRIBE_PUBLIC_URL: "${STRIBE_PUBLIC_URL:-http://localhost:8080}"
+      STRIBE_DATABASE_URL: "sqlite:///data/stribe.db?mode=rwc"
+      STRIBE_STORAGE_BACKEND: "${STRIBE_STORAGE_BACKEND:-local}"
+      STRIBE_LOCAL_STORAGE_DIR: "/data/storage"
+      STRIBE_S3_ENDPOINT: "${STRIBE_S3_ENDPOINT:-}"
+      STRIBE_S3_REGION: "${STRIBE_S3_REGION:-us-east-1}"
+      STRIBE_S3_BUCKET: "${STRIBE_S3_BUCKET:-stribe}"
+      STRIBE_S3_ACCESS_KEY_ID: "${STRIBE_S3_ACCESS_KEY_ID:-}"
+      STRIBE_S3_SECRET_ACCESS_KEY: "${STRIBE_S3_SECRET_ACCESS_KEY:-}"
+      STRIBE_S3_KEY_PREFIX: "${STRIBE_S3_KEY_PREFIX:-stribe/}"
+      STRIBE_S3_URL_STYLE: "${STRIBE_S3_URL_STYLE:-virtual-host}"
+      STRIBE_S3_PUBLIC_BASE_URL: "${STRIBE_S3_PUBLIC_BASE_URL:-}"
+      STRIBE_STORAGE_DOWNLOAD_MODE: "${STRIBE_STORAGE_DOWNLOAD_MODE:-proxy}"
+      STRIBE_COOKIE_SECURE: "${STRIBE_COOKIE_SECURE:-false}"
+      STRIBE_MAX_UPLOAD_MB: "${STRIBE_MAX_UPLOAD_MB:-512}"
+      RUST_LOG: "${RUST_LOG:-info,stribe_server=info}"
+    volumes:
+      - stribe_data:/data
+
+  # Optional local S3 test bucket: `docker compose --profile minio up -d`
+  minio:
+    image: minio/minio:latest
+    container_name: stribe-minio
+    profiles: ["minio"]
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:-stribeadmin}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:-stribeadmin123}"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+volumes:
+  stribe_data:
+  minio_data:
