@@ -110,7 +110,7 @@ export function AccountPage({
                   aria-pressed={active}
                   className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg border text-sm font-medium transition-colors cursor-pointer ${
                     active
-                      ? 'border-[var(--st-cobalt)] bg-[var(--st-cobalt-soft)] text-[var(--st-cobalt)]'
+                      ? 'border-[var(--st-accent)] bg-[var(--st-accent-soft)] text-[var(--st-accent)]'
                       : 'border-[var(--st-border-strong)] bg-[var(--st-surface)] text-[var(--st-ink)] hover:bg-[var(--st-subtle)]'
                   }`}
                 >
@@ -254,7 +254,7 @@ export function AccountPage({
                         {sess.user_agent || 'Browser Session'}
                       </span>
                       {isCurrent && (
-                        <span className="px-1.5 py-0.5 text-[11px] font-medium rounded bg-[var(--st-cobalt-soft)] text-[var(--st-cobalt)]">
+                        <span className="px-1.5 py-0.5 text-[11px] font-medium rounded bg-[var(--st-accent-soft)] text-[var(--st-accent)]">
                           {t('account.currentSession')}
                         </span>
                       )}

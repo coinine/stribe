@@ -322,13 +322,12 @@ impl ReleaseRepo for SqliteReleaseRepo {
         Ok((col(&row, "release_count")?, col(&row, "total_downloads")?))
     }
 
-    async fn platform_totals(&self) -> DomainResult<(i64, i64, i64, i64)> {
+    async fn platform_totals(&self) -> DomainResult<(i64, i64, i64)> {
         let row = sqlx::query(
             "SELECT
                 (SELECT COUNT(*) FROM apps) AS total_apps,
                 (SELECT COUNT(*) FROM releases) AS total_releases,
-                (SELECT COALESCE(SUM(download_count), 0) FROM releases) AS total_downloads,
-                (SELECT COUNT(*) FROM short_links) AS total_short_links",
+                (SELECT COALESCE(SUM(download_count), 0) FROM releases) AS total_downloads",
         )
         .fetch_one(&self.pool)
         .await
@@ -338,7 +337,6 @@ impl ReleaseRepo for SqliteReleaseRepo {
             col(&row, "total_apps")?,
             col(&row, "total_releases")?,
             col(&row, "total_downloads")?,
-            col(&row, "total_short_links")?,
         ))
     }
 }

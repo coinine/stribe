@@ -7,14 +7,12 @@ export type Platform = 'android' | 'ios' | 'harmony';
 export type GlobalRole = 'admin' | 'maintainer' | 'viewer';
 export type AppRole = 'owner' | 'maintainer' | 'viewer';
 export type AppVisibility = 'public_link' | 'password' | 'private';
-export type ShortLinkTargetType = 'app' | 'channel' | 'release';
 
 export type TokenScope =
   | 'apps:read'
   | 'apps:write'
   | 'releases:read'
   | 'releases:write'
-  | 'shortlinks:write'
   | 'mcp'
   | 'admin';
 
@@ -23,7 +21,6 @@ export const ALL_TOKEN_SCOPES: TokenScope[] = [
   'apps:write',
   'releases:read',
   'releases:write',
-  'shortlinks:write',
   'mcp',
   'admin',
 ];
@@ -174,24 +171,6 @@ export interface InstallUrls {
   harmony_ota_url?: string | null;
 }
 
-export interface ShortLink {
-  id: string;
-  code: string;
-  target_type: ShortLinkTargetType;
-  app_id: string;
-  channel_id: string | null;
-  release_id: string | null;
-  platform_filter: Platform | null;
-  title: string;
-  has_password: boolean;
-  expires_at: string | null;
-  click_count: number;
-  is_active: boolean;
-  created_by: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
 export interface PlatformLatestSummary {
   platform: Platform;
   release_id: string;
@@ -211,7 +190,6 @@ export interface AppSummaryView {
   releases_count: number;
   total_downloads: number;
   latest_by_platform: PlatformLatestSummary[];
-  primary_short_code: string | null;
 }
 
 export interface RecentReleaseItem {
@@ -226,7 +204,6 @@ export interface PlatformOverview {
   total_apps: number;
   total_releases: number;
   total_downloads: number;
-  total_short_links: number;
   total_users: number;
   storage_backend: string;
   recent_releases: RecentReleaseItem[];
@@ -235,7 +212,6 @@ export interface PlatformOverview {
 export interface AppDetailResponse {
   app: App;
   channels: Channel[];
-  short_links: ShortLink[];
   latest_by_platform: PlatformLatestSummary[];
 }
 
@@ -260,22 +236,10 @@ export interface PublicReleaseEntry {
   install_urls?: InstallUrls;
 }
 
-export interface PublicShortLinkMeta {
-  id?: string;
-  code: string;
-  title: string;
-  target_type: ShortLinkTargetType;
-  platform_filter?: Platform | null;
-  channel_id?: string | null;
-  release_id?: string | null;
-  has_password?: boolean;
-}
-
 export interface PublicDistributionResponse {
   locked: boolean;
   lock_reason?: 'password' | 'private' | null;
   app: PublicAppInfo;
-  short_link?: PublicShortLinkMeta | null;
   channels?: Channel[];
   active_channel_slug?: string | null;
   platform_filter?: Platform | null;

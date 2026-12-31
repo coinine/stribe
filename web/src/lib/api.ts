@@ -16,11 +16,10 @@ import type {
   PublicDistributionResponse,
   Release,
   Session,
-  ShortLink,
-  ShortLinkTargetType,
   TokenScope,
   User,
 } from '../types/api';
+import { withBasePath } from './basePath';
 
 export class ApiError extends Error {
   status: number;
@@ -43,7 +42,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   let res: Response;
   try {
-    res = await fetch(path, {
+    res = await fetch(withBasePath(path), {
       ...init,
       headers,
       credentials: 'same-origin',
@@ -153,7 +152,7 @@ export const api = {
     visibility?: AppVisibility;
     download_password?: string;
   }) =>
-    request<{ app: App; channels: Channel[]; short_link: ShortLink }>('/api/v1/apps', {
+    request<{ app: App; channels: Channel[] }>('/api/v1/apps', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
@@ -226,7 +225,7 @@ export const api = {
   ): Promise<{ release: Release; install_urls?: InstallUrls }> =>
     new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open('POST', `/api/v1/apps/${encodeURIComponent(slug)}/releases`, true);
+      xhr.open('POST', withBasePath(`/api/v1/apps/${encodeURIComponent(slug)}/releases`), true);
       xhr.withCredentials = true;
       xhr.setRequestHeader('Accept', 'application/json');
 
@@ -281,44 +280,21 @@ export const api = {
   deleteRelease: (id: string) =>
     request<void>(`/api/v1/releases/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
-  // --- Short Links ---
-  listShortLinks: (appSlug?: string) => {
-    const qs = appSlug ? `?app_slug=${encodeURIComponent(appSlug)}` : '';
-    return request<{ short_links: ShortLink[] }>(`/api/v1/short-links${qs}`);
-  },
-  createShortLink: (data: {
-    app_slug: string;
-    code?: string;
-    target_type: ShortLinkTargetType;
-    channel_slug?: string;
-    release_id?: string;
-    platform_filter?: Platform;
-    title?: string;
-    password?: string;
-    expires_at?: string;
-  }) =>
-    request<{ short_link: ShortLink; url?: string }>('/api/v1/short-links', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
-  toggleShortLink: (id: string, is_active: boolean) =>
-    request<{ short_link: ShortLink }>(`/api/v1/short-links/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ is_active }),
-    }),
-  deleteShortLink: (id: string) =>
-    request<void>(`/api/v1/short-links/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-
   // --- Public Distribution ---
-  publicApp: (slug: string, channel?: string) => {
-    const qs = channel ? `?channel=${encodeURIComponent(channel)}` : '';
+  publicApp: (
+    slug: string,
+    params: { channel?: string; platform?: Platform | ''; release?: string } = {},
+  ) => {
+    const qs = new URLSearchParams();
+    if (params.channel) qs.set('channel', params.channel);
+    if (params.platform) qs.set('platform', params.platform);
+    if (params.release) qs.set('release', params.release);
+    const q = qs.toString();
     return request<PublicDistributionResponse>(
-      `/api/v1/public/apps/${encodeURIComponent(slug)}${qs}`,
+      `/api/v1/public/apps/${encodeURIComponent(slug)}${q ? `?${q}` : ''}`,
     );
   },
-  publicShort: (code: string) =>
-    request<PublicDistributionResponse>(`/api/v1/public/short/${encodeURIComponent(code)}`),
-  publicUnlock: (data: { app_slug?: string; short_code?: string; password: string }) =>
+  publicUnlock: (data: { app_slug: string; password: string }) =>
     request<{ unlocked: boolean }>('/api/v1/public/unlock', {
       method: 'POST',
       body: JSON.stringify(data),
@@ -335,7 +311,7 @@ export const api = {
     ),
 
   fetchLlmsTxt: async (): Promise<string> => {
-    const res = await fetch('/llms.txt', { credentials: 'same-origin' });
+    const res = await fetch(withBasePath('/llms.txt'), { credentials: 'same-origin' });
     if (!res.ok) throw new ApiError(res.status, { code: `HTTP_${res.status}`, message: res.statusText });
     return res.text();
   },

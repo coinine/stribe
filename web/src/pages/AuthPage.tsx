@@ -109,7 +109,7 @@ export function AuthPage({ mode, version, storageBackend }: AuthPageProps) {
             </div>
 
             <div className="py-4 flex items-start gap-3">
-              <HarmonyGlyph className="w-5 h-5 text-[var(--st-cobalt)] mt-0.5 shrink-0" />
+              <HarmonyGlyph className="w-5 h-5 text-[var(--st-accent)] mt-0.5 shrink-0" />
               <div>
                 <dt className="text-sm font-semibold text-[var(--st-ink)]">{t('auth.archHarmony')}</dt>
                 <dd className="mt-0.5 text-xs leading-relaxed text-[var(--st-ink-secondary)]">

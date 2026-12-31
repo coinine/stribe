@@ -15,7 +15,7 @@ use stribe_core::services::UploadReleaseInput;
 use stribe_core::{
     AppService, AuthActor, AuthService, ByteStream, DomainError, DomainResult, GlobalRole,
     ObjectStorage, PackageParser, ParsedPackage, PasswordHasher, Platform, ReleaseService,
-    ShortLinkService, StoredObjectMeta, StribeServices, TokenScope, TokenService,
+    StoredObjectMeta, StribeServices, TokenScope, TokenService,
 };
 use stribe_db::SqliteDatabase;
 use stribe_mcp::{McpServer, PROTOCOL_VERSION_LATEST, PROTOCOL_VERSION_PREV};
@@ -202,11 +202,10 @@ async fn setup_harness() -> TestHarness {
         repos.apps.clone(),
         repos.channels.clone(),
         repos.releases.clone(),
-        repos.short_links.clone(),
         repos.users.clone(),
         repos.audits.clone(),
         storage_trait.clone(),
-        hasher.clone(),
+        hasher,
     );
     let releases = ReleaseService::new(
         repos.apps.clone(),
@@ -216,20 +215,12 @@ async fn setup_harness() -> TestHarness {
         storage_trait.clone(),
         parser,
     );
-    let short_links = ShortLinkService::new(
-        repos.apps.clone(),
-        repos.channels.clone(),
-        repos.releases.clone(),
-        repos.short_links.clone(),
-        hasher,
-    );
 
     let services = StribeServices {
         auth,
         tokens,
         apps,
         releases,
-        short_links,
         storage: storage_trait,
         audits: repos.audits,
     };
@@ -390,7 +381,7 @@ async fn initialize_protocol_negotiation_ping_notifications_and_batching() {
     assert_eq!(arr[0]["id"], 10);
     assert_eq!(arr[0]["result"], json!({}));
     assert_eq!(arr[1]["id"], 11);
-    assert_eq!(arr[1]["result"]["tools"].as_array().unwrap().len(), 15);
+    assert_eq!(arr[1]["result"]["tools"].as_array().unwrap().len(), 12);
 
     // Pure-notification batch returns None
     let notif_batch = h
@@ -541,7 +532,7 @@ async fn scope_enforcement_gates_mcp_and_fine_grained_tools() {
 }
 
 #[tokio::test]
-async fn all_15_mcp_tools_resources_and_prompts_end_to_end() {
+async fn all_12_mcp_tools_resources_and_prompts_end_to_end() {
     let h = setup_harness().await;
 
     // 1. create_app
@@ -562,8 +553,8 @@ async fn all_15_mcp_tools_resources_and_prompts_end_to_end() {
         "acme"
     );
     assert_eq!(
-        created["result"]["structuredContent"]["short_url"],
-        "https://apps.example.com/s/acme"
+        created["result"]["structuredContent"]["download_page_url"],
+        "https://apps.example.com/d/acme"
     );
 
     // 2. create_channel & list_channels
@@ -756,7 +747,6 @@ async fn all_15_mcp_tools_resources_and_prompts_end_to_end() {
     assert_eq!(install_links["result"]["isError"], false);
     let data = &install_links["result"]["structuredContent"];
     assert_eq!(data["download_page_url"], "https://apps.example.com/d/acme");
-    assert_eq!(data["short_url"], "https://apps.example.com/s/acme");
     assert_eq!(
         data["platforms"]["android"]["install_urls"]["primary_install_url"],
         format!("https://apps.example.com/dl/{}/package", r_and.id)
@@ -774,54 +764,7 @@ async fn all_15_mcp_tools_resources_and_prompts_end_to_end() {
             .starts_with("store://enterprise/manifest")
     );
 
-    // 10. create_short_link, list_short_links, toggle_short_link
-    let sl_created = call_tool(
-        &h.server,
-        &h.admin_actor,
-        "create_short_link",
-        json!({
-            "app_slug": "acme",
-            "code": "acme-ios",
-            "target_type": "channel",
-            "channel_slug": "release",
-            "platform_filter": "ios",
-            "title": "Acme iOS Direct",
-            "expires_at": "2030-01-01T00:00:00Z"
-        }),
-    )
-    .await;
-    assert_eq!(sl_created["result"]["isError"], false);
-    assert_eq!(
-        sl_created["result"]["structuredContent"]["url"],
-        "https://apps.example.com/s/acme-ios"
-    );
-    let sl_id = sl_created["result"]["structuredContent"]["short_link"]["id"]
-        .as_str()
-        .unwrap()
-        .to_string();
-
-    let sl_list = call_tool(
-        &h.server,
-        &h.admin_actor,
-        "list_short_links",
-        json!({ "app_slug": "acme" }),
-    )
-    .await;
-    assert_eq!(sl_list["result"]["structuredContent"]["count"], 2);
-
-    let sl_toggled = call_tool(
-        &h.server,
-        &h.admin_actor,
-        "toggle_short_link",
-        json!({ "link_id": sl_id, "is_active": false }),
-    )
-    .await;
-    assert_eq!(
-        sl_toggled["result"]["structuredContent"]["short_link"]["is_active"],
-        false
-    );
-
-    // 11. update_release
+    // 10. update_release
     let rel_updated = call_tool(
         &h.server,
         &h.admin_actor,
@@ -934,7 +877,7 @@ async fn all_15_mcp_tools_resources_and_prompts_end_to_end() {
     let qa_text = qa_prompt["result"]["messages"][0]["content"]["text"]
         .as_str()
         .unwrap();
-    assert!(qa_text.contains("https://apps.example.com/s/acme"));
+    assert!(qa_text.contains("https://apps.example.com/d/acme"));
     assert!(qa_text.contains("itms-services://"));
     assert!(qa_text.contains("store://enterprise/manifest"));
 

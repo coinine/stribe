@@ -8,7 +8,6 @@ pub mod docs;
 pub mod mcp;
 pub mod public;
 pub mod releases;
-pub mod shortlinks;
 pub mod tokens;
 pub mod users;
 
@@ -79,23 +78,14 @@ pub fn build_router(state: AppState) -> Router {
                 .patch(releases::update_release)
                 .delete(releases::delete_release),
         )
-        // Short Links
-        .route(
-            "/short-links",
-            get(shortlinks::list_short_links).post(shortlinks::create_short_link),
-        )
-        .route(
-            "/short-links/{id}",
-            patch(shortlinks::toggle_short_link).delete(shortlinks::delete_short_link),
-        )
         // Public distribution JSON API
         .route("/public/apps/{slug}", get(public::get_public_app))
-        .route("/public/short/{code}", get(public::get_public_short_link))
         .route("/public/unlock", post(public::unlock_public))
         // OpenAPI 3.1
         .route("/openapi.json", get(docs::openapi_json));
 
-    Router::new()
+    let base_path = state.config.base_path();
+    let app_router = Router::new()
         .nest("/api/v1", api)
         // Public binary download & icons
         .route("/dl/{release_id}/package", get(public::download_package))
@@ -116,9 +106,23 @@ pub fn build_router(state: AppState) -> Router {
         .route("/llms.txt", get(docs::llms_txt))
         .route("/healthz", get(docs::healthz))
         .route("/readyz", get(docs::readyz))
-        // Embedded Web Console & Mobile Download SPA fallback
-        .fallback(assets::serve_spa)
-        .layer(CompressionLayer::new())
+        // Embedded Web Console & Mobile Download SPA (explicit "/" ensures nested subpath "/" matches)
+        .route("/", get(assets::serve_spa))
+        .fallback(assets::serve_spa);
+
+    let root = if base_path.is_empty() {
+        app_router
+    } else {
+        Router::new()
+            // Keep container health probes reachable at root even when deployed under a subpath.
+            .route("/healthz", get(docs::healthz))
+            .route("/readyz", get(docs::readyz))
+            // In Axum 0.8, nested "/" matches `/stribe`; register `/stribe/` explicitly so both return 200.
+            .route(&format!("{base_path}/"), get(assets::serve_spa))
+            .nest(&base_path, app_router)
+    };
+
+    root.layer(CompressionLayer::new())
         .layer(SetResponseHeaderLayer::if_not_present(
             header::X_CONTENT_TYPE_OPTIONS,
             HeaderValue::from_static("nosniff"),

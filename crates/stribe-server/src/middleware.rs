@@ -147,17 +147,28 @@ pub fn extract_user_agent(headers: &HeaderMap) -> Option<String> {
         .map(|s| s.chars().take(240).collect())
 }
 
-pub fn build_session_cookie(token: String, remember_me: bool, secure: bool) -> Cookie<'static> {
+pub fn build_session_cookie(
+    token: String,
+    remember_me: bool,
+    secure: bool,
+    cookie_path: &str,
+) -> Cookie<'static> {
     let max_age_secs = if remember_me {
         30 * 24 * 3600
     } else {
         24 * 3600
     };
-    build_http_only_cookie(SESSION_COOKIE_NAME, &token, max_age_secs, secure)
+    build_http_only_cookie(
+        SESSION_COOKIE_NAME,
+        &token,
+        max_age_secs,
+        secure,
+        cookie_path,
+    )
 }
 
-pub fn build_clear_session_cookie(secure: bool) -> Cookie<'static> {
-    build_http_only_cookie(SESSION_COOKIE_NAME, "", 0, secure)
+pub fn build_clear_session_cookie(secure: bool, cookie_path: &str) -> Cookie<'static> {
+    build_http_only_cookie(SESSION_COOKIE_NAME, "", 0, secure, cookie_path)
 }
 
 /// Sign a short-lived HMAC token (used for password-unlock cookies & OTA download URLs).
@@ -189,9 +200,20 @@ pub fn unlock_cookie_name(scope_id: &str) -> String {
     format!("{UNLOCK_COOKIE_PREFIX}{}", &digest[..16])
 }
 
-pub fn build_unlock_cookie(secret: &str, scope_id: &str, secure: bool) -> Cookie<'static> {
+pub fn build_unlock_cookie(
+    secret: &str,
+    scope_id: &str,
+    secure: bool,
+    cookie_path: &str,
+) -> Cookie<'static> {
     let token = sign_scoped_token(secret, scope_id, 12 * 3600);
-    build_http_only_cookie(&unlock_cookie_name(scope_id), &token, 12 * 3600, secure)
+    build_http_only_cookie(
+        &unlock_cookie_name(scope_id),
+        &token,
+        12 * 3600,
+        secure,
+        cookie_path,
+    )
 }
 
 fn build_http_only_cookie(
@@ -199,10 +221,16 @@ fn build_http_only_cookie(
     value: &str,
     max_age_secs: i64,
     secure: bool,
+    cookie_path: &str,
 ) -> Cookie<'static> {
+    let path = if cookie_path.is_empty() {
+        "/"
+    } else {
+        cookie_path
+    };
     let secure_attr = if secure { "; Secure" } else { "" };
     let raw = format!(
-        "{name}={value}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age_secs}{secure_attr}"
+        "{name}={value}; Path={path}; HttpOnly; SameSite=Lax; Max-Age={max_age_secs}{secure_attr}"
     );
     Cookie::parse(raw)
         .expect("Valid RFC6265 cookie string")

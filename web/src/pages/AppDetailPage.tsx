@@ -6,8 +6,6 @@ import {
   Copy,
   ExternalLink,
   FileText,
-  Link2,
-  Lock,
   Plus,
   QrCode,
   Radio,
@@ -28,6 +26,7 @@ import { DataCell, ResponsiveTable } from '../components/ResponsiveTable';
 import { UploadReleaseModal } from '../components/UploadReleaseModal';
 import { useToast } from '../components/Toast';
 import { api } from '../lib/api';
+import { withBasePath } from '../lib/basePath';
 import {
   computeInstallUrls,
   copyToClipboard,
@@ -46,12 +45,10 @@ import {
   type AppVisibility,
   type Platform,
   type Release,
-  type ShortLink,
-  type ShortLinkTargetType,
   type User,
 } from '../types/api';
 
-type AppTab = 'releases' | 'short-links' | 'members' | 'settings';
+type AppTab = 'releases' | 'members' | 'settings';
 
 export function AppDetailPage({
   slug,
@@ -79,17 +76,6 @@ export function AppDetailPage({
   const [changelogDraft, setChangelogDraft] = useState('');
   const [otaRelease, setOtaRelease] = useState<Release | null>(null);
   const [deleteReleaseTarget, setDeleteReleaseTarget] = useState<Release | null>(null);
-
-  // Short link create modal
-  const [newLinkOpen, setNewLinkOpen] = useState(false);
-  const [linkCode, setLinkCode] = useState('');
-  const [linkTargetType, setLinkTargetType] = useState<ShortLinkTargetType>('app');
-  const [linkChannelSlug, setLinkChannelSlug] = useState('');
-  const [linkReleaseId, setLinkReleaseId] = useState('');
-  const [linkPlatform, setLinkPlatform] = useState<Platform | ''>('');
-  const [linkTitle, setLinkTitle] = useState('');
-  const [linkPassword, setLinkPassword] = useState('');
-  const [deleteLinkTarget, setDeleteLinkTarget] = useState<ShortLink | null>(null);
 
   // Channel form
   const [chSlug, setChSlug] = useState('');
@@ -156,9 +142,9 @@ export function AppDetailPage({
   );
 
   const origin = getPublicOrigin(publicUrl);
-  const primaryShortLink = detail?.short_links.find((l) => l.is_active) ?? detail?.short_links[0];
-  const primarySharePath = primaryShortLink ? `/s/${primaryShortLink.code}` : `/d/${slug}`;
-  const primaryShareUrl = `${origin}${primarySharePath}`;
+  const sharePath = `/d/${slug}`;
+  const shareHref = withBasePath(sharePath);
+  const shareUrl = `${origin}${sharePath}`;
 
   const canWrite = user.role !== 'viewer';
 
@@ -206,51 +192,6 @@ export function AppDetailPage({
       queryClient.invalidateQueries({ queryKey: ['overview'] });
       setDeleteReleaseTarget(null);
       showToast(t('common.delete'), 'success');
-    },
-    onError: (err) => showToast(formatApiError(err), 'error'),
-  });
-
-  const createShortLinkMut = useMutation({
-    mutationFn: () =>
-      api.createShortLink({
-        app_slug: slug,
-        code: linkCode.trim() || undefined,
-        target_type: linkTargetType,
-        channel_slug: linkTargetType === 'channel' ? linkChannelSlug || detail?.app.default_channel_slug : undefined,
-        release_id: linkTargetType === 'release' ? linkReleaseId : undefined,
-        platform_filter: linkPlatform || undefined,
-        title: linkTitle.trim() || undefined,
-        password: linkPassword.trim() || undefined,
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['app', slug] });
-      queryClient.invalidateQueries({ queryKey: ['short-links'] });
-      setNewLinkOpen(false);
-      setLinkCode('');
-      setLinkTitle('');
-      setLinkPassword('');
-      setLinkPlatform('');
-      showToast(t('shortLinks.createBtn'), 'success');
-    },
-    onError: (err) => showToast(formatApiError(err), 'error'),
-  });
-
-  const toggleLinkMut = useMutation({
-    mutationFn: ({ id, is_active }: { id: string; is_active: boolean }) =>
-      api.toggleShortLink(id, is_active),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['app', slug] });
-      queryClient.invalidateQueries({ queryKey: ['short-links'] });
-    },
-    onError: (err) => showToast(formatApiError(err), 'error'),
-  });
-
-  const deleteLinkMut = useMutation({
-    mutationFn: (id: string) => api.deleteShortLink(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['app', slug] });
-      queryClient.invalidateQueries({ queryKey: ['short-links'] });
-      setDeleteLinkTarget(null);
     },
     onError: (err) => showToast(formatApiError(err), 'error'),
   });
@@ -318,7 +259,7 @@ export function AppDetailPage({
     );
   }
 
-  const { app, channels, short_links } = detail;
+  const { app, channels } = detail;
   const releases = releasesData?.releases ?? [];
 
   return (
@@ -329,7 +270,7 @@ export function AppDetailPage({
           <div className="flex items-start gap-4 min-w-0">
             <AppIconTile
               name={app.name}
-              iconUrl={app.icon_key ? `/dl/apps/${app.slug}/icon` : null}
+              iconUrl={app.icon_key ? withBasePath(`/dl/apps/${app.slug}/icon`) : null}
               size="lg"
             />
             <div className="min-w-0 space-y-1.5">
@@ -366,7 +307,7 @@ export function AppDetailPage({
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <a
-              href={`/d/${app.slug}`}
+              href={shareHref}
               target="_blank"
               rel="noopener noreferrer"
               className="st-btn-secondary"
@@ -374,13 +315,13 @@ export function AppDetailPage({
               <ExternalLink className="w-4 h-4" />
               {t('appDetail.openDownloadPage')}
             </a>
-            <button type="button" onClick={() => copyText(primaryShareUrl)} className="st-btn-secondary">
+            <button type="button" onClick={() => copyText(shareUrl)} className="st-btn-secondary">
               <Copy className="w-4 h-4" />
-              {t('appDetail.copyShortLink')}
+              {t('appDetail.copyDownloadLink')}
             </button>
             <button
               type="button"
-              onClick={() => setQrTarget({ title: app.name, url: primaryShareUrl })}
+              onClick={() => setQrTarget({ title: app.name, url: shareUrl })}
               className="st-btn-secondary"
             >
               <QrCode className="w-4 h-4" />
@@ -404,7 +345,6 @@ export function AppDetailPage({
           {(
             [
               ['releases', t('appDetail.tabReleases')],
-              ['short-links', `${t('appDetail.tabShortLinks')} (${short_links.length})`],
               ['members', t('appDetail.tabMembers')],
               ['settings', t('appDetail.tabSettings')],
             ] as [AppTab, string][]
@@ -444,7 +384,7 @@ export function AppDetailPage({
                 onClick={() => setChannelFilter('')}
                 className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
                   channelFilter === ''
-                    ? 'bg-[var(--st-cobalt-soft)] text-[var(--st-cobalt)] border-[var(--st-cobalt)]/30'
+                    ? 'bg-[var(--st-accent-soft)] text-[var(--st-accent)] border-[var(--st-accent)]/30'
                     : 'bg-[var(--st-surface)] text-[var(--st-ink-secondary)] border-[var(--st-border)] hover:bg-[var(--st-subtle)]'
                 }`}
               >
@@ -457,7 +397,7 @@ export function AppDetailPage({
                   onClick={() => setChannelFilter(ch.slug)}
                   className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
                     channelFilter === ch.slug
-                      ? 'bg-[var(--st-cobalt-soft)] text-[var(--st-cobalt)] border-[var(--st-cobalt)]/30'
+                      ? 'bg-[var(--st-accent-soft)] text-[var(--st-accent)] border-[var(--st-accent)]/30'
                       : 'bg-[var(--st-surface)] text-[var(--st-ink-secondary)] border-[var(--st-border)] hover:bg-[var(--st-subtle)]'
                   }`}
                 >
@@ -614,7 +554,7 @@ export function AppDetailPage({
                           onClick={() => setOtaRelease(rel)}
                           title={t('appDetail.otaLinks')}
                           aria-label={t('appDetail.otaLinks')}
-                          className="st-btn-ghost p-1.5 text-[var(--st-cobalt)]"
+                          className="st-btn-ghost p-1.5 text-[var(--st-accent)]"
                         >
                           <Radio className="w-3.5 h-3.5" />
                         </button>
@@ -662,154 +602,7 @@ export function AppDetailPage({
         </div>
       )}
 
-      {/* TAB 2: Short Links */}
-      {tab === 'short-links' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-[var(--st-ink)]">{t('appDetail.tabShortLinks')}</h2>
-            {canWrite && (
-              <button
-                type="button"
-                onClick={() => {
-                  setLinkChannelSlug(app.default_channel_slug);
-                  setLinkReleaseId(releases[0]?.id || '');
-                  setNewLinkOpen(true);
-                }}
-                className="st-btn-primary"
-              >
-                <Plus className="w-4 h-4" />
-                {t('shortLinks.createBtn')}
-              </button>
-            )}
-          </div>
-
-          {short_links.length === 0 ? (
-            <div className="st-surface rounded-xl p-8 text-center text-sm text-[var(--st-ink-muted)]">
-              {t('shortLinks.empty')}
-            </div>
-          ) : (
-            <ResponsiveTable
-              caption={t('shortLinks.tableCaption')}
-              headers={[
-                t('shortLinks.colCode'),
-                t('shortLinks.colTarget'),
-                t('shortLinks.colPlatform'),
-                t('shortLinks.colSecurity'),
-                t('shortLinks.colClicks'),
-                t('shortLinks.colStatus'),
-                t('common.actions'),
-              ]}
-            >
-              {short_links.map((link) => {
-                const fullUrl = `${origin}/s/${link.code}`;
-                const targetCh = link.channel_id ? channelById.get(link.channel_id) : null;
-                return (
-                  <tr key={link.id}>
-                    <th scope="row">
-                      <a
-                        href={`/s/${link.code}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-mono text-sm text-[var(--st-cobalt)] hover:underline"
-                      >
-                        /s/{link.code}
-                      </a>
-                      {link.title && (
-                        <div className="text-xs font-normal text-[var(--st-ink-muted)]">{link.title}</div>
-                      )}
-                    </th>
-                    <DataCell label={t('shortLinks.colTarget')} className="text-xs">
-                      {link.target_type === 'app'
-                        ? t('shortLinks.targetApp')
-                        : link.target_type === 'channel'
-                          ? `${t('shortLinks.targetChannel')}: ${targetCh?.slug ?? '—'}`
-                          : t('shortLinks.targetRelease')}
-                    </DataCell>
-                    <DataCell label={t('shortLinks.colPlatform')}>
-                      {link.platform_filter ? (
-                        <PlatformBadge platform={link.platform_filter} compact />
-                      ) : (
-                        <span className="text-xs text-[var(--st-ink-secondary)]">
-                          {t('shortLinks.allPlatforms')}
-                        </span>
-                      )}
-                    </DataCell>
-                    <DataCell label={t('shortLinks.colSecurity')}>
-                      {link.has_password ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-amber-800 dark:text-amber-300">
-                          <Lock className="w-3 h-3" />
-                          {t('shortLinks.passwordProtected')}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-[var(--st-ink-muted)]">
-                          {t('shortLinks.openAccess')}
-                        </span>
-                      )}
-                    </DataCell>
-                    <DataCell label={t('shortLinks.colClicks')} className="font-mono">
-                      {formatNumber(link.click_count)}
-                    </DataCell>
-                    <DataCell label={t('shortLinks.colStatus')}>
-                      <span
-                        className={`inline-flex px-2 py-0.5 text-xs font-medium rounded-md border ${
-                          link.is_active
-                            ? 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-600/20'
-                            : 'bg-slate-500/10 text-[var(--st-ink-muted)] border-[var(--st-border)]'
-                        }`}
-                      >
-                        {link.is_active ? t('common.active') : t('common.disabled')}
-                      </span>
-                    </DataCell>
-                    <DataCell label={t('common.actions')}>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => copyText(fullUrl)}
-                          aria-label={t('common.copy')}
-                          className="st-btn-ghost p-1.5"
-                        >
-                          <Copy className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setQrTarget({ title: `/s/${link.code}`, url: fullUrl })}
-                          aria-label={t('common.qrCode')}
-                          className="st-btn-ghost p-1.5"
-                        >
-                          <QrCode className="w-3.5 h-3.5" />
-                        </button>
-                        {canWrite && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                toggleLinkMut.mutate({ id: link.id, is_active: !link.is_active })
-                              }
-                              className="st-btn-ghost px-2 py-1 text-xs"
-                            >
-                              {link.is_active ? t('common.disabled') : t('common.active')}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeleteLinkTarget(link)}
-                              aria-label={t('common.delete')}
-                              className="st-btn-ghost p-1.5 text-[var(--st-danger)]"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </DataCell>
-                  </tr>
-                );
-              })}
-            </ResponsiveTable>
-          )}
-        </div>
-      )}
-
-      {/* TAB 3: Members & Permissions */}
+      {/* TAB 2: Members & Permissions */}
       {tab === 'members' && (
         <div className="space-y-4">
           {canWrite && (
@@ -906,7 +699,7 @@ export function AppDetailPage({
         </div>
       )}
 
-      {/* TAB 4: Settings */}
+      {/* TAB 3: Settings */}
       {tab === 'settings' && (
         <div className="space-y-6 max-w-2xl">
           <form
@@ -1282,174 +1075,6 @@ export function AppDetailPage({
               className="st-btn-danger"
             >
               {deleteReleaseMut.isPending ? t('common.deleting') : t('common.delete')}
-            </button>
-          </div>
-        </div>
-      </ModalDialog>
-
-      {/* Create Short Link Modal */}
-      <ModalDialog
-        open={newLinkOpen}
-        onClose={() => setNewLinkOpen(false)}
-        title={t('shortLinks.modalTitle')}
-        maxWidth="32rem"
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            createShortLinkMut.mutate();
-          }}
-          className="space-y-4"
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-[var(--st-ink)]">
-                {t('shortLinks.targetType')}
-              </label>
-              <select
-                value={linkTargetType}
-                onChange={(e) => setLinkTargetType(e.target.value as ShortLinkTargetType)}
-                className="st-select mt-1"
-              >
-                <option value="app">{t('shortLinks.targetApp')}</option>
-                <option value="channel">{t('shortLinks.targetChannel')}</option>
-                {releases.length > 0 && <option value="release">{t('shortLinks.targetRelease')}</option>}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-[var(--st-ink)]">
-                {t('shortLinks.platformFilter')}
-              </label>
-              <select
-                value={linkPlatform}
-                onChange={(e) => setLinkPlatform(e.target.value as Platform | '')}
-                className="st-select mt-1"
-              >
-                <option value="">{t('shortLinks.allPlatforms')}</option>
-                <option value="android">Android</option>
-                <option value="ios">iOS</option>
-                <option value="harmony">{t('platform.harmony')}</option>
-              </select>
-            </div>
-          </div>
-
-          {linkTargetType === 'channel' && (
-            <div>
-              <label className="block text-sm font-medium text-[var(--st-ink)]">
-                {t('shortLinks.channel')}
-              </label>
-              <select
-                value={linkChannelSlug}
-                onChange={(e) => setLinkChannelSlug(e.target.value)}
-                className="st-select mt-1"
-              >
-                {channels.map((ch) => (
-                  <option key={ch.id} value={ch.slug}>
-                    {ch.name} ({ch.slug})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {linkTargetType === 'release' && (
-            <div>
-              <label className="block text-sm font-medium text-[var(--st-ink)]">
-                {t('shortLinks.release')}
-              </label>
-              <select
-                value={linkReleaseId}
-                onChange={(e) => setLinkReleaseId(e.target.value)}
-                required
-                className="st-select mt-1 font-mono text-xs"
-              >
-                {releases.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    [{r.platform}] v{r.version_name} ({r.version_code}) #{r.release_number}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <div>
-            <label className="block text-sm font-medium text-[var(--st-ink)]">
-              {t('shortLinks.customCode')}{' '}
-              <span className="text-xs text-[var(--st-ink-muted)]">({t('common.optional')})</span>
-            </label>
-            <span className="block text-xs text-[var(--st-ink-muted)] mt-0.5">
-              {t('shortLinks.customCodeHint')}
-            </span>
-            <input
-              type="text"
-              value={linkCode}
-              onChange={(e) => setLinkCode(e.target.value.toLowerCase())}
-              placeholder={t('shortLinks.customCodePlaceholder')}
-              className="st-input mt-1 font-mono"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-[var(--st-ink)]">
-                {t('shortLinks.titleLabel')}
-              </label>
-              <input
-                type="text"
-                value={linkTitle}
-                onChange={(e) => setLinkTitle(e.target.value)}
-                placeholder={t('shortLinks.titlePlaceholder')}
-                className="st-input mt-1"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-[var(--st-ink)]">
-                {t('shortLinks.passwordLabel')}
-              </label>
-              <input
-                type="password"
-                value={linkPassword}
-                onChange={(e) => setLinkPassword(e.target.value)}
-                placeholder={t('shortLinks.passwordPlaceholder')}
-                className="st-input mt-1"
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-[var(--st-border)]">
-            <button type="button" onClick={() => setNewLinkOpen(false)} className="st-btn-secondary">
-              {t('common.cancel')}
-            </button>
-            <button type="submit" disabled={createShortLinkMut.isPending} className="st-btn-primary">
-              <Link2 className="w-4 h-4" />
-              {createShortLinkMut.isPending ? t('common.creating') : t('common.create')}
-            </button>
-          </div>
-        </form>
-      </ModalDialog>
-
-      {/* Delete Short Link Confirm */}
-      <ModalDialog
-        open={Boolean(deleteLinkTarget)}
-        onClose={() => setDeleteLinkTarget(null)}
-        title={t('shortLinks.deleteTitle')}
-        maxWidth="26rem"
-      >
-        <div className="space-y-4">
-          <p className="text-sm text-[var(--st-ink-secondary)]">
-            {t('shortLinks.deleteConfirm', { code: deleteLinkTarget?.code ?? '' })}
-          </p>
-          <div className="flex justify-end gap-2 pt-2 border-t border-[var(--st-border)]">
-            <button type="button" autoFocus onClick={() => setDeleteLinkTarget(null)} className="st-btn-secondary">
-              {t('common.cancel')}
-            </button>
-            <button
-              type="button"
-              disabled={deleteLinkMut.isPending}
-              onClick={() => deleteLinkTarget && deleteLinkMut.mutate(deleteLinkTarget.id)}
-              className="st-btn-danger"
-            >
-              {t('common.delete')}
             </button>
           </div>
         </div>

@@ -7,7 +7,6 @@ import {
   KeyRound,
   Languages,
   LayoutDashboard,
-  Link2,
   LogOut,
   Menu,
   Moon,
@@ -67,7 +66,6 @@ export function ConsoleLayout({ user, breadcrumbs, children }: ConsoleLayoutProp
   const navItems = [
     { to: '/', label: t('nav.overview'), icon: LayoutDashboard, exact: true },
     { to: '/apps', label: t('nav.apps'), icon: AppWindow, exact: false },
-    { to: '/short-links', label: t('nav.shortLinks'), icon: Link2, exact: false },
     { to: '/tokens', label: t('nav.tokens'), icon: KeyRound, exact: false },
     { to: '/ai', label: t('nav.ai'), icon: Bot, exact: false },
     ...(user.role === 'admin'
@@ -102,7 +100,7 @@ export function ConsoleLayout({ user, breadcrumbs, children }: ConsoleLayoutProp
             aria-current={active ? 'page' : undefined}
             className={`flex items-center gap-2.5 px-2.5 py-2 rounded-md text-sm font-medium transition-colors ${
               active
-                ? 'bg-[var(--st-cobalt-soft)] text-[var(--st-cobalt)]'
+                ? 'bg-[var(--st-accent-soft)] text-[var(--st-accent)]'
                 : 'text-[var(--st-ink-secondary)] hover:bg-[var(--st-hover)] hover:text-[var(--st-ink)]'
             } ${isCollapsed ? 'justify-center' : ''}`}
           >

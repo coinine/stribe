@@ -18,6 +18,4 @@ pub use error::{DomainError, DomainResult};
 pub use models::*;
 pub use policy::Policy;
 pub use ports::*;
-pub use services::{
-    AppService, AuthService, ReleaseService, ShortLinkService, StribeServices, TokenService,
-};
+pub use services::{AppService, AuthService, ReleaseService, StribeServices, TokenService};

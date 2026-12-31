@@ -2,7 +2,7 @@ import React from 'react';
 import type { AppRole, AppVisibility, GlobalRole, Platform } from '../types/api';
 import { useI18n } from '../lib/i18n';
 
-/** Custom geometric Stribe emblem — layered precision distribution bars. */
+/** Custom geometric Stribe emblem — layered sky-cyan-teal distribution bars. */
 export function StribeLogoMark({ className = 'w-6 h-6' }: { className?: string }) {
   return (
     <svg
@@ -11,20 +11,10 @@ export function StribeLogoMark({ className = 'w-6 h-6' }: { className?: string }
       aria-hidden="true"
       className={className}
     >
-      <rect width="32" height="32" rx="7" fill="currentColor" className="text-slate-900 dark:text-slate-100" />
-      <path
-        d="M8.5 10.5H23.5L19.75 14.25H8.5V10.5Z"
-        fill="var(--st-brand-mark)"
-      />
-      <path
-        d="M8.5 16H21L17.25 19.75H8.5V16Z"
-        fill="var(--st-brand-mark)"
-        fillOpacity="0.86"
-      />
-      <path
-        d="M8.5 21.5H16.5L13.5 24.5H8.5V21.5Z"
-        fill="var(--st-cobalt)"
-      />
+      <rect width="32" height="32" rx="7" fill="#072f40" />
+      <path d="M8.5 10.5H23.5L19.75 14.25H8.5V10.5Z" fill="#7cdaff" />
+      <path d="M8.5 16H21L17.25 19.75H8.5V16Z" fill="#38c2eb" />
+      <path d="M8.5 21.5H16.5L13.5 24.5H8.5V21.5Z" fill="#0d97bf" />
     </svg>
   );
 }
@@ -86,7 +76,7 @@ const PLATFORM_STYLE: Record<Platform, string> = {
     'bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-600/20 dark:border-emerald-400/25',
   ios: 'bg-slate-900/6 text-slate-800 dark:bg-slate-100/10 dark:text-slate-200 border-slate-500/25',
   harmony:
-    'bg-blue-600/10 text-blue-800 dark:text-blue-300 border-blue-600/25 dark:border-blue-400/25',
+    'bg-cyan-500/12 text-cyan-900 dark:text-cyan-300 border-cyan-600/25 dark:border-cyan-400/25',
 };
 
 export function PlatformBadge({
@@ -134,9 +124,9 @@ export function RoleBadge({ role, kind = 'global' }: { role: GlobalRole | AppRol
   const isElevated = role === 'admin' || role === 'owner';
   const isMaintainer = role === 'maintainer';
   const cls = isElevated
-    ? 'bg-orange-600/12 text-orange-900 dark:text-orange-300 border-orange-600/25'
+    ? 'bg-[var(--st-brand-soft)] text-[var(--st-brand-soft-ink)] border-[var(--st-brand)]/30'
     : isMaintainer
-      ? 'bg-blue-600/10 text-blue-800 dark:text-blue-300 border-blue-600/25'
+      ? 'bg-cyan-500/10 text-cyan-900 dark:text-cyan-300 border-cyan-600/25 dark:border-cyan-400/25'
       : 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20';
 
   const label =

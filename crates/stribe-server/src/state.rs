@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use stribe_core::{
     AppService, AuthService, ObjectStorage, PackageParser, PasswordHasher, ReleaseService,
-    ShortLinkService, StribeServices, TokenService,
+    StribeServices, TokenService,
     crypto::{Argon2PasswordHasher, generate_opaque_token},
 };
 use stribe_db::SqliteDatabase;
@@ -49,11 +49,10 @@ impl AppState {
             repos.apps.clone(),
             repos.channels.clone(),
             repos.releases.clone(),
-            repos.short_links.clone(),
             repos.users.clone(),
             repos.audits.clone(),
             storage.clone(),
-            hasher.clone(),
+            hasher,
         );
         let releases = ReleaseService::new(
             repos.apps.clone(),
@@ -63,20 +62,12 @@ impl AppState {
             storage.clone(),
             parser,
         );
-        let short_links = ShortLinkService::new(
-            repos.apps.clone(),
-            repos.channels.clone(),
-            repos.releases.clone(),
-            repos.short_links.clone(),
-            hasher,
-        );
 
         let services = StribeServices {
             auth,
             tokens,
             apps,
             releases,
-            short_links,
             storage,
             audits: repos.audits,
         };

@@ -13,12 +13,12 @@ use tracing::info;
 
 use stribe_core::{
     ApiTokenRepo, AppRepo, AuditRepo, ChannelRepo, DomainError, DomainResult, ReleaseRepo,
-    SessionRepo, ShortLinkRepo, UserRepo,
+    SessionRepo, UserRepo,
 };
 
 pub use repos::{
     SqliteApiTokenRepo, SqliteAppRepo, SqliteAuditRepo, SqliteChannelRepo, SqliteReleaseRepo,
-    SqliteSessionRepo, SqliteShortLinkRepo, SqliteUserRepo,
+    SqliteSessionRepo, SqliteUserRepo,
 };
 
 /// Embedded SQLite migration suite bundled at compile time.
@@ -39,7 +39,6 @@ pub struct SqliteRepositories {
     pub apps: Arc<dyn AppRepo>,
     pub channels: Arc<dyn ChannelRepo>,
     pub releases: Arc<dyn ReleaseRepo>,
-    pub short_links: Arc<dyn ShortLinkRepo>,
     pub audits: Arc<dyn AuditRepo>,
 }
 
@@ -122,7 +121,6 @@ impl SqliteDatabase {
             apps: self.app_repo(),
             channels: self.channel_repo(),
             releases: self.release_repo(),
-            short_links: self.short_link_repo(),
             audits: self.audit_repo(),
         }
     }
@@ -149,10 +147,6 @@ impl SqliteDatabase {
 
     pub fn release_repo(&self) -> Arc<dyn ReleaseRepo> {
         Arc::new(SqliteReleaseRepo::new(self.pool.clone()))
-    }
-
-    pub fn short_link_repo(&self) -> Arc<dyn ShortLinkRepo> {
-        Arc::new(SqliteShortLinkRepo::new(self.pool.clone()))
     }
 
     pub fn audit_repo(&self) -> Arc<dyn AuditRepo> {

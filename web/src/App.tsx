@@ -11,7 +11,6 @@ import { AppsPage } from './pages/AppsPage';
 import { AuthPage } from './pages/AuthPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { PublicDownloadPage } from './pages/PublicDownloadPage';
-import { ShortLinksPage } from './pages/ShortLinksPage';
 import { TokensPage } from './pages/TokensPage';
 import { UsersPage } from './pages/UsersPage';
 
@@ -28,14 +27,10 @@ export function App() {
   const navigate = useNavigate();
   const { t } = useI18n();
 
-  // 1. Public distribution routes (/d/:slug & /s/:code) require no authentication shell
+  // 1. Public distribution route (/d/:slug) requires no authentication shell
   const publicAppMatch = matchRoute('/d/:slug', pathname);
   if (publicAppMatch) {
-    return <PublicDownloadPage mode="app" slugOrCode={publicAppMatch.slug} />;
-  }
-  const publicShortMatch = matchRoute('/s/:code', pathname);
-  if (publicShortMatch) {
-    return <PublicDownloadPage mode="short" slugOrCode={publicShortMatch.code} />;
+    return <PublicDownloadPage slug={publicAppMatch.slug} />;
   }
 
   return <AuthenticatedRouter pathname={pathname} navigate={navigate} loadingText={t('common.loading')} />;
@@ -159,14 +154,6 @@ function AuthenticatedRouter({
     return (
       <ConsoleLayout user={user} breadcrumbs={[{ label: t('nav.apps') }]}>
         <AppsPage user={user} publicUrl={publicUrl} />
-      </ConsoleLayout>
-    );
-  }
-
-  if (pathname === '/short-links') {
-    return (
-      <ConsoleLayout user={user} breadcrumbs={[{ label: t('nav.shortLinks') }]}>
-        <ShortLinksPage user={user} publicUrl={publicUrl} />
       </ConsoleLayout>
     );
   }

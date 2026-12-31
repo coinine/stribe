@@ -195,20 +195,7 @@ pub trait ReleaseRepo: Send + Sync {
     async fn increment_downloads(&self, id: &str) -> DomainResult<()>;
     async fn delete_release(&self, id: &str) -> DomainResult<()>;
     async fn count_and_downloads_for_app(&self, app_id: &str) -> DomainResult<(i64, i64)>;
-    async fn platform_totals(&self) -> DomainResult<(i64, i64, i64, i64)>;
-}
-
-#[async_trait]
-pub trait ShortLinkRepo: Send + Sync {
-    async fn insert_short_link(&self, link: &ShortLink) -> DomainResult<()>;
-    async fn find_by_id(&self, id: &str) -> DomainResult<Option<ShortLink>>;
-    async fn find_by_code(&self, code: &str) -> DomainResult<Option<ShortLink>>;
-    async fn find_primary_for_app(&self, app_id: &str) -> DomainResult<Option<ShortLink>>;
-    async fn list_all(&self) -> DomainResult<Vec<ShortLink>>;
-    async fn list_by_app(&self, app_id: &str) -> DomainResult<Vec<ShortLink>>;
-    async fn update_short_link(&self, link: &ShortLink) -> DomainResult<()>;
-    async fn increment_clicks(&self, id: &str) -> DomainResult<()>;
-    async fn delete_short_link(&self, id: &str) -> DomainResult<()>;
+    async fn platform_totals(&self) -> DomainResult<(i64, i64, i64)>;
 }
 
 #[async_trait]

@@ -4,7 +4,7 @@ use chrono::{Duration, Utc};
 use serde_json::json;
 use stribe_core::{
     ApiToken, App, AppMember, AppRole, AppVisibility, AuditLog, Channel, GlobalRole, Platform,
-    Release, ReleaseFilter, Session, ShortLink, ShortLinkTargetType, TokenScope, User,
+    Release, ReleaseFilter, Session, TokenScope, User,
 };
 use stribe_db::SqliteDatabase;
 
@@ -330,7 +330,7 @@ async fn user_session_and_api_token_repositories_full_lifecycle() {
 }
 
 #[tokio::test]
-async fn apps_channels_releases_short_links_and_aggregations() {
+async fn apps_channels_releases_and_aggregations() {
     let db = SqliteDatabase::connect_in_memory().await.unwrap();
     let repos = db.repositories();
 
@@ -616,140 +616,6 @@ async fn apps_channels_releases_short_links_and_aggregations() {
     assert_eq!(recent[0].app_name, "App acme");
     assert_eq!(recent[0].channel_slug, "release");
 
-    // Short links
-    let primary_link = ShortLink {
-        id: "sl-1".to_string(),
-        code: "acme".to_string(),
-        target_type: ShortLinkTargetType::App,
-        app_id: "app-1".to_string(),
-        channel_id: None,
-        release_id: None,
-        platform_filter: None,
-        title: "Acme".to_string(),
-        password_hash: None,
-        has_password: false,
-        expires_at: None,
-        click_count: 0,
-        is_active: true,
-        created_by: Some("u-1".to_string()),
-        created_at: t0,
-        updated_at: t0,
-    };
-    let ios_link = ShortLink {
-        id: "sl-2".to_string(),
-        code: "acme-ios".to_string(),
-        target_type: ShortLinkTargetType::Release,
-        app_id: "app-1".to_string(),
-        channel_id: Some("ch-beta".to_string()),
-        release_id: Some("r-ios-1".to_string()),
-        platform_filter: Some(Platform::Ios),
-        title: "Acme iOS Beta".to_string(),
-        password_hash: Some("pw-hash".to_string()),
-        has_password: true,
-        expires_at: Some(now + Duration::days(7)),
-        click_count: 0,
-        is_active: true,
-        created_by: Some("u-1".to_string()),
-        created_at: t1,
-        updated_at: t1,
-    };
-    repos
-        .short_links
-        .insert_short_link(&ios_link)
-        .await
-        .unwrap();
-    repos
-        .short_links
-        .insert_short_link(&primary_link)
-        .await
-        .unwrap();
-
-    let found_primary = repos
-        .short_links
-        .find_primary_for_app("app-1")
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(found_primary.code, "acme");
-    assert!(!found_primary.has_password);
-
-    let fetched_ios_link = repos
-        .short_links
-        .find_by_code("acme-ios")
-        .await
-        .unwrap()
-        .unwrap();
-    assert!(fetched_ios_link.has_password);
-    assert_eq!(fetched_ios_link.platform_filter, Some(Platform::Ios));
-
-    repos.short_links.increment_clicks("sl-1").await.unwrap();
-    assert_eq!(
-        repos
-            .short_links
-            .find_by_id("sl-1")
-            .await
-            .unwrap()
-            .unwrap()
-            .click_count,
-        1
-    );
-    assert_eq!(repos.short_links.list_all().await.unwrap().len(), 2);
-    assert_eq!(
-        repos.short_links.list_by_app("app-1").await.unwrap().len(),
-        2
-    );
-
-    // update_short_link & delete_short_link
-    let mut updated_ios_link = fetched_ios_link;
-    updated_ios_link.title = "Acme iOS Updated".to_string();
-    updated_ios_link.is_active = false;
-    updated_ios_link.updated_at = Utc::now();
-    repos
-        .short_links
-        .update_short_link(&updated_ios_link)
-        .await
-        .unwrap();
-    let reloaded_link = repos.short_links.find_by_id("sl-2").await.unwrap().unwrap();
-    assert_eq!(reloaded_link.title, "Acme iOS Updated");
-    assert!(!reloaded_link.is_active);
-
-    let temp_link = ShortLink {
-        id: "sl-temp".to_string(),
-        code: "temp-del".to_string(),
-        target_type: ShortLinkTargetType::App,
-        app_id: "app-2".to_string(),
-        channel_id: None,
-        release_id: None,
-        platform_filter: None,
-        title: "Temp".to_string(),
-        password_hash: None,
-        has_password: false,
-        expires_at: None,
-        click_count: 0,
-        is_active: true,
-        created_by: None,
-        created_at: now,
-        updated_at: now,
-    };
-    repos
-        .short_links
-        .insert_short_link(&temp_link)
-        .await
-        .unwrap();
-    repos
-        .short_links
-        .delete_short_link("sl-temp")
-        .await
-        .unwrap();
-    assert!(
-        repos
-            .short_links
-            .find_by_id("sl-temp")
-            .await
-            .unwrap()
-            .is_none()
-    );
-
     // Aggregations
     let (rel_cnt, dl_sum) = repos
         .releases
@@ -759,12 +625,9 @@ async fn apps_channels_releases_short_links_and_aggregations() {
     assert_eq!(rel_cnt, 5);
     assert_eq!(dl_sum, 3);
 
-    let (total_apps, total_releases, total_downloads, total_links) =
+    let (total_apps, total_releases, total_downloads) =
         repos.releases.platform_totals().await.unwrap();
-    assert_eq!(
-        (total_apps, total_releases, total_downloads, total_links),
-        (2, 5, 3, 2)
-    );
+    assert_eq!((total_apps, total_releases, total_downloads), (2, 5, 3));
 
     // Audits
     repos
@@ -837,48 +700,7 @@ async fn foreign_key_cascades_and_set_null_work_strictly() {
     );
     repos.releases.insert_release(&rel).await.unwrap();
 
-    let link = ShortLink {
-        id: "sl-rel".to_string(),
-        code: "cas-rel".to_string(),
-        target_type: ShortLinkTargetType::Release,
-        app_id: "app-cascade".to_string(),
-        channel_id: Some("ch-1".to_string()),
-        release_id: Some("rel-1".to_string()),
-        platform_filter: None,
-        title: "Cascade Release".to_string(),
-        password_hash: None,
-        has_password: false,
-        expires_at: None,
-        click_count: 0,
-        is_active: true,
-        created_by: Some("u-owner".to_string()),
-        created_at: now,
-        updated_at: now,
-    };
-    repos.short_links.insert_short_link(&link).await.unwrap();
-
-    // 1. Deleting release sets short_links.release_id to NULL (ON DELETE SET NULL)
-    repos.releases.delete_release("rel-1").await.unwrap();
-    let link_after_rel_del = repos
-        .short_links
-        .find_by_id("sl-rel")
-        .await
-        .unwrap()
-        .unwrap();
-    assert!(link_after_rel_del.release_id.is_none());
-    assert_eq!(link_after_rel_del.channel_id.as_deref(), Some("ch-1"));
-
-    // 2. Deleting channel sets short_links.channel_id to NULL
-    repos.channels.delete_channel("ch-1").await.unwrap();
-    let link_after_ch_del = repos
-        .short_links
-        .find_by_id("sl-rel")
-        .await
-        .unwrap()
-        .unwrap();
-    assert!(link_after_ch_del.channel_id.is_none());
-
-    // 3. Deleting user cascades sessions & app_members, sets apps.created_by & short_links.created_by NULL
+    // 1. Deleting user cascades sessions & app_members, sets apps.created_by & releases.uploaded_by NULL
     sqlx::query("DELETE FROM users WHERE id = 'u-owner'")
         .execute(db.pool())
         .await
@@ -911,23 +733,17 @@ async fn foreign_key_cascades_and_set_null_work_strictly() {
     );
     assert!(
         repos
-            .short_links
-            .find_by_id("sl-rel")
+            .releases
+            .find_by_id("rel-1")
             .await
             .unwrap()
             .unwrap()
-            .created_by
+            .uploaded_by
             .is_none()
     );
 
-    // 4. Deleting app cascades remaining short_links
+    // 2. Deleting app cascades channels & releases
     repos.apps.delete_app("app-cascade").await.unwrap();
-    assert!(
-        repos
-            .short_links
-            .find_by_id("sl-rel")
-            .await
-            .unwrap()
-            .is_none()
-    );
+    assert!(repos.channels.find_by_id("ch-1").await.unwrap().is_none());
+    assert!(repos.releases.find_by_id("rel-1").await.unwrap().is_none());
 }

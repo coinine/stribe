@@ -125,6 +125,34 @@ impl ServerConfig {
             .and_then(|u| u.host_str().map(ToString::to_string))
             .unwrap_or_else(|| "localhost".to_string())
     }
+
+    /// Normalized subpath prefix extracted from `public_url`:
+    /// `""` for root-domain deployments (`https://apps.example.com`)
+    /// or `"/stribe"` for subdirectory deployments (`https://example.com/stribe/`).
+    pub fn base_path(&self) -> String {
+        let Ok(parsed) = url::Url::parse(&self.public_url) else {
+            return String::new();
+        };
+        let raw = parsed.path().trim_end_matches('/');
+        if raw.is_empty() || raw == "/" {
+            return String::new();
+        }
+        let segments: Vec<&str> = raw
+            .split('/')
+            .filter(|s| !s.is_empty() && *s != "." && *s != "..")
+            .collect();
+        if segments.is_empty() {
+            String::new()
+        } else {
+            format!("/{}", segments.join("/"))
+        }
+    }
+
+    /// Cookie `Path` scoped cleanly to this deployment (`"/"` or `"/stribe"`).
+    pub fn cookie_path(&self) -> String {
+        let bp = self.base_path();
+        if bp.is_empty() { "/".to_string() } else { bp }
+    }
 }
 
 fn env_or(key: &str, default: &str) -> String {

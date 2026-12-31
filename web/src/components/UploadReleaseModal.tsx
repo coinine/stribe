@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle2, ExternalLink, FileArchive, UploadCloud } fro
 import { ModalDialog } from './ModalDialog';
 import { PlatformBadge } from './BrandMarks';
 import { api } from '../lib/api';
+import { withBasePath } from '../lib/basePath';
 import { formatBytes, truncateHash } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import { useToast } from './Toast';
@@ -178,7 +179,7 @@ export function UploadReleaseModal({
 
           <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-[var(--st-border)]">
             <a
-              href={`/d/${activeSlug}`}
+              href={withBasePath(`/d/${activeSlug}`)}
               target="_blank"
               rel="noopener noreferrer"
               className="st-btn-secondary"
@@ -292,7 +293,7 @@ export function UploadReleaseModal({
                     </div>
                   </div>
                   {!uploading && (
-                    <span className="text-xs font-medium text-[var(--st-cobalt)] shrink-0">
+                    <span className="text-xs font-medium text-[var(--st-accent)] shrink-0">
                       {t('upload.changeFile')}
                     </span>
                   )}

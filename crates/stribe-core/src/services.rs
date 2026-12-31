@@ -1,4 +1,4 @@
-//! `services`: Application use-case services for Auth, Tokens, Apps/Channels/Members, Releases, and Short Links.
+//! `services`: Application use-case services for Auth, Tokens, Apps/Channels/Members, and Releases.
 //!
 //! Architectural design (SRP + DIP):
 //! - Each service owns ONE cohesive domain capability.
@@ -6,14 +6,13 @@
 //! - Excludes: HTTP parsing, cookie serialization, SQL statements, and binary format parsing.
 
 use bytes::Bytes;
-use chrono::{DateTime, Duration, Utc};
+use chrono::{Duration, Utc};
 use std::path::Path;
 use std::sync::Arc;
 
 use crate::crypto::{
-    generate_opaque_token, generate_short_code, new_id, normalize_and_validate_short_code,
-    normalize_and_validate_slug, normalize_and_validate_username, sha256_hex, slugify,
-    validate_password,
+    generate_opaque_token, new_id, normalize_and_validate_slug, normalize_and_validate_username,
+    sha256_hex, slugify, validate_password,
 };
 use crate::error::{DomainError, DomainResult};
 use crate::models::*;
@@ -31,7 +30,6 @@ pub struct StribeServices {
     pub tokens: TokenService,
     pub apps: AppService,
     pub releases: ReleaseService,
-    pub short_links: ShortLinkService,
     pub storage: Arc<dyn ObjectStorage>,
     pub audits: Arc<dyn AuditRepo>,
 }
@@ -621,7 +619,6 @@ pub struct AppService {
     apps: Arc<dyn AppRepo>,
     channels: Arc<dyn ChannelRepo>,
     releases: Arc<dyn ReleaseRepo>,
-    short_links: Arc<dyn ShortLinkRepo>,
     users: Arc<dyn UserRepo>,
     audits: Arc<dyn AuditRepo>,
     storage: Arc<dyn ObjectStorage>,
@@ -650,7 +647,6 @@ impl AppService {
         apps: Arc<dyn AppRepo>,
         channels: Arc<dyn ChannelRepo>,
         releases: Arc<dyn ReleaseRepo>,
-        short_links: Arc<dyn ShortLinkRepo>,
         users: Arc<dyn UserRepo>,
         audits: Arc<dyn AuditRepo>,
         storage: Arc<dyn ObjectStorage>,
@@ -660,7 +656,6 @@ impl AppService {
             apps,
             channels,
             releases,
-            short_links,
             users,
             audits,
             storage,
@@ -673,7 +668,7 @@ impl AppService {
         actor: &AuthActor,
         input: CreateAppInput,
         ip_address: Option<String>,
-    ) -> DomainResult<(App, Vec<Channel>, ShortLink)> {
+    ) -> DomainResult<(App, Vec<Channel>)> {
         Policy::can_create_app(actor)?;
         let name = input.name.trim();
         if name.is_empty() || name.len() > 80 {
@@ -761,34 +756,6 @@ impl AppService {
         self.channels.insert_channel(&ch_release).await?;
         self.channels.insert_channel(&ch_beta).await?;
 
-        // Provision an automatic primary short link matching the slug (or random fallback).
-        let short_code = if self.short_links.find_by_code(&slug).await?.is_none()
-            && normalize_and_validate_short_code(&slug).is_ok()
-        {
-            slug.clone()
-        } else {
-            self.allocate_unique_short_code().await?
-        };
-        let primary_link = ShortLink {
-            id: new_id(),
-            code: short_code,
-            target_type: ShortLinkTargetType::App,
-            app_id: app.id.clone(),
-            channel_id: None,
-            release_id: None,
-            platform_filter: None,
-            title: app.name.clone(),
-            password_hash: None,
-            has_password: false,
-            expires_at: None,
-            click_count: 0,
-            is_active: true,
-            created_by: Some(actor.user.id.clone()),
-            created_at: now,
-            updated_at: now,
-        };
-        self.short_links.insert_short_link(&primary_link).await?;
-
         let _ = self
             .audits
             .insert_audit(&AuditLog {
@@ -804,7 +771,7 @@ impl AppService {
             })
             .await;
 
-        Ok((app, vec![ch_release, ch_beta], primary_link))
+        Ok((app, vec![ch_release, ch_beta]))
     }
 
     pub async fn list_apps(&self, actor: &AuthActor) -> DomainResult<Vec<AppSummaryView>> {
@@ -824,18 +791,12 @@ impl AppService {
             let (releases_count, total_downloads) =
                 self.releases.count_and_downloads_for_app(&app.id).await?;
             let latest_by_platform = self.releases.latest_by_app_platforms(&app.id, None).await?;
-            let primary_short_code = self
-                .short_links
-                .find_primary_for_app(&app.id)
-                .await?
-                .map(|l| l.code);
             summaries.push(AppSummaryView {
                 app,
                 channels_count: channels.len() as i64,
                 releases_count,
                 total_downloads,
                 latest_by_platform,
-                primary_short_code,
             });
         }
         Ok(summaries)
@@ -1092,31 +1053,17 @@ impl AppService {
 
     pub async fn platform_overview(&self, actor: &AuthActor) -> DomainResult<PlatformOverview> {
         Policy::require_scope(actor, TokenScope::AppsRead)?;
-        let (total_apps, total_releases, total_downloads, total_short_links) =
-            self.releases.platform_totals().await?;
+        let (total_apps, total_releases, total_downloads) = self.releases.platform_totals().await?;
         let total_users = self.users.count_users().await?;
         let recent_releases = self.releases.list_recent_releases(12).await?;
         Ok(PlatformOverview {
             total_apps,
             total_releases,
             total_downloads,
-            total_short_links,
             total_users,
             storage_backend: self.storage.backend_name().to_string(),
             recent_releases,
         })
-    }
-
-    async fn allocate_unique_short_code(&self) -> DomainResult<String> {
-        for _ in 0..16 {
-            let candidate = generate_short_code(6);
-            if self.short_links.find_by_code(&candidate).await?.is_none() {
-                return Ok(candidate);
-            }
-        }
-        Err(DomainError::internal(
-            "Failed to allocate unique short link code.",
-        ))
     }
 }
 
@@ -1486,298 +1433,6 @@ impl ReleaseService {
 
     pub async fn record_download(&self, release_id: &str) -> DomainResult<()> {
         self.releases.increment_downloads(release_id).await
-    }
-}
-
-// ============================================================================
-// 5. ShortLinkService — Custom & Auto Short URLs (`/s/{code}`)
-// ============================================================================
-
-#[derive(Clone)]
-pub struct ShortLinkService {
-    apps: Arc<dyn AppRepo>,
-    channels: Arc<dyn ChannelRepo>,
-    releases: Arc<dyn ReleaseRepo>,
-    short_links: Arc<dyn ShortLinkRepo>,
-    hasher: Arc<dyn PasswordHasher>,
-}
-
-pub struct CreateShortLinkInput {
-    pub app_slug: String,
-    pub code: Option<String>,
-    pub target_type: ShortLinkTargetType,
-    pub channel_slug: Option<String>,
-    pub release_id: Option<String>,
-    pub platform_filter: Option<Platform>,
-    pub title: Option<String>,
-    pub password: Option<String>,
-    pub expires_at: Option<DateTime<Utc>>,
-}
-
-impl ShortLinkService {
-    pub fn new(
-        apps: Arc<dyn AppRepo>,
-        channels: Arc<dyn ChannelRepo>,
-        releases: Arc<dyn ReleaseRepo>,
-        short_links: Arc<dyn ShortLinkRepo>,
-        hasher: Arc<dyn PasswordHasher>,
-    ) -> Self {
-        Self {
-            apps,
-            channels,
-            releases,
-            short_links,
-            hasher,
-        }
-    }
-
-    pub async fn create_short_link(
-        &self,
-        actor: &AuthActor,
-        input: CreateShortLinkInput,
-    ) -> DomainResult<ShortLink> {
-        let app = self
-            .apps
-            .find_by_slug(&input.app_slug)
-            .await?
-            .ok_or_else(|| {
-                DomainError::not_found(
-                    "APP_NOT_FOUND",
-                    format!("App '{}' not found.", input.app_slug),
-                )
-            })?;
-        let member = self.apps.find_member(&app.id, &actor.user.id).await?;
-        Policy::can_write_short_links(actor, &app, member.as_ref())?;
-
-        let code = match input
-            .code
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-        {
-            Some(c) => {
-                let normalized = normalize_and_validate_short_code(c)?;
-                if self.short_links.find_by_code(&normalized).await?.is_some() {
-                    return Err(DomainError::conflict(
-                        "SHORT_CODE_EXISTS",
-                        format!("Short code '{normalized}' is already taken."),
-                    ));
-                }
-                normalized
-            }
-            None => {
-                let mut found = None;
-                for _ in 0..16 {
-                    let cand = generate_short_code(6);
-                    if self.short_links.find_by_code(&cand).await?.is_none() {
-                        found = Some(cand);
-                        break;
-                    }
-                }
-                found
-                    .ok_or_else(|| DomainError::internal("Unable to allocate unique short code."))?
-            }
-        };
-
-        let mut channel_id = None;
-        let mut release_id = None;
-        match input.target_type {
-            ShortLinkTargetType::App => {
-                if let Some(cs) = input.channel_slug.as_deref().filter(|s| !s.is_empty()) {
-                    let ch = self
-                        .channels
-                        .find_by_slug(&app.id, cs)
-                        .await?
-                        .ok_or_else(|| {
-                            DomainError::not_found(
-                                "CHANNEL_NOT_FOUND",
-                                format!("Channel '{cs}' not found."),
-                            )
-                        })?;
-                    channel_id = Some(ch.id);
-                }
-            }
-            ShortLinkTargetType::Channel => {
-                let cs = input
-                    .channel_slug
-                    .as_deref()
-                    .filter(|s| !s.is_empty())
-                    .unwrap_or(&app.default_channel_slug);
-                let ch = self
-                    .channels
-                    .find_by_slug(&app.id, cs)
-                    .await?
-                    .ok_or_else(|| {
-                        DomainError::not_found(
-                            "CHANNEL_NOT_FOUND",
-                            format!("Channel '{cs}' not found."),
-                        )
-                    })?;
-                channel_id = Some(ch.id);
-            }
-            ShortLinkTargetType::Release => {
-                let rid = input.release_id.as_deref().ok_or_else(|| {
-                    DomainError::validation(
-                        "RELEASE_ID_REQUIRED",
-                        "release_id is required when target_type is 'release'.",
-                    )
-                })?;
-                let rel = self.releases.find_by_id(rid).await?.ok_or_else(|| {
-                    DomainError::not_found("RELEASE_NOT_FOUND", "Release not found.")
-                })?;
-                if rel.app_id != app.id {
-                    return Err(DomainError::validation(
-                        "RELEASE_APP_MISMATCH",
-                        "The selected release does not belong to this app.",
-                    ));
-                }
-                channel_id = Some(rel.channel_id);
-                release_id = Some(rel.id);
-            }
-        }
-
-        let password_hash = match input.password.as_deref().filter(|s| !s.is_empty()) {
-            Some(pw) => Some(self.hasher.hash(pw)?),
-            None => None,
-        };
-        let has_password = password_hash.is_some();
-        let now = Utc::now();
-        let link = ShortLink {
-            id: new_id(),
-            code,
-            target_type: input.target_type,
-            app_id: app.id,
-            channel_id,
-            release_id,
-            platform_filter: input.platform_filter,
-            title: input
-                .title
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-                .unwrap_or(app.name),
-            password_hash,
-            has_password,
-            expires_at: input.expires_at,
-            click_count: 0,
-            is_active: true,
-            created_by: Some(actor.user.id.clone()),
-            created_at: now,
-            updated_at: now,
-        };
-        self.short_links.insert_short_link(&link).await?;
-        Ok(link)
-    }
-
-    pub async fn list_short_links(
-        &self,
-        actor: &AuthActor,
-        app_slug: Option<&str>,
-    ) -> DomainResult<Vec<ShortLink>> {
-        Policy::require_scope(actor, TokenScope::AppsRead)?;
-        if let Some(slug) = app_slug.filter(|s| !s.is_empty()) {
-            let app = self.apps.find_by_slug(slug).await?.ok_or_else(|| {
-                DomainError::not_found("APP_NOT_FOUND", format!("App '{slug}' not found."))
-            })?;
-            let member = self.apps.find_member(&app.id, &actor.user.id).await?;
-            Policy::can_read_app(actor, &app, member.as_ref())?;
-            self.short_links.list_by_app(&app.id).await
-        } else if actor.user.role == GlobalRole::Admin {
-            self.short_links.list_all().await
-        } else {
-            let apps = self.apps.list_apps_for_user(&actor.user.id).await?;
-            let mut all = Vec::new();
-            for app in apps {
-                if actor.allows_app_id(&app.id) {
-                    all.extend(self.short_links.list_by_app(&app.id).await?);
-                }
-            }
-            Ok(all)
-        }
-    }
-
-    pub async fn resolve_public_code(&self, code: &str) -> DomainResult<(ShortLink, App)> {
-        let normalized = code.trim().to_ascii_lowercase();
-        let link = self
-            .short_links
-            .find_by_code(&normalized)
-            .await?
-            .ok_or_else(|| {
-                DomainError::not_found(
-                    "SHORT_LINK_NOT_FOUND",
-                    format!("Short link '/s/{code}' not found."),
-                )
-            })?;
-        if !link.is_active {
-            return Err(DomainError::not_found(
-                "SHORT_LINK_INACTIVE",
-                "This short link has been disabled.",
-            ));
-        }
-        if let Some(exp) = link.expires_at {
-            if exp <= Utc::now() {
-                return Err(DomainError::not_found(
-                    "SHORT_LINK_EXPIRED",
-                    "This short link has expired.",
-                ));
-            }
-        }
-        let app = self
-            .apps
-            .find_by_id(&link.app_id)
-            .await?
-            .ok_or_else(|| DomainError::not_found("APP_NOT_FOUND", "Target app not found."))?;
-        Ok((link, app))
-    }
-
-    pub async fn verify_short_link_password(
-        &self,
-        link: &ShortLink,
-        password: &str,
-    ) -> DomainResult<bool> {
-        match link.password_hash.as_deref() {
-            Some(hash) => self.hasher.verify(password, hash),
-            None => Ok(true),
-        }
-    }
-
-    pub async fn record_click(&self, link_id: &str) -> DomainResult<()> {
-        self.short_links.increment_clicks(link_id).await
-    }
-
-    pub async fn toggle_active(
-        &self,
-        actor: &AuthActor,
-        link_id: &str,
-        is_active: bool,
-    ) -> DomainResult<ShortLink> {
-        let mut link = self.short_links.find_by_id(link_id).await?.ok_or_else(|| {
-            DomainError::not_found("SHORT_LINK_NOT_FOUND", "Short link not found.")
-        })?;
-        let app = self
-            .apps
-            .find_by_id(&link.app_id)
-            .await?
-            .ok_or_else(|| DomainError::not_found("APP_NOT_FOUND", "Target app not found."))?;
-        let member = self.apps.find_member(&app.id, &actor.user.id).await?;
-        Policy::can_write_short_links(actor, &app, member.as_ref())?;
-        link.is_active = is_active;
-        link.updated_at = Utc::now();
-        self.short_links.update_short_link(&link).await?;
-        Ok(link)
-    }
-
-    pub async fn delete_short_link(&self, actor: &AuthActor, link_id: &str) -> DomainResult<()> {
-        let link = self.short_links.find_by_id(link_id).await?.ok_or_else(|| {
-            DomainError::not_found("SHORT_LINK_NOT_FOUND", "Short link not found.")
-        })?;
-        let app = self
-            .apps
-            .find_by_id(&link.app_id)
-            .await?
-            .ok_or_else(|| DomainError::not_found("APP_NOT_FOUND", "Target app not found."))?;
-        let member = self.apps.find_member(&app.id, &actor.user.id).await?;
-        Policy::can_write_short_links(actor, &app, member.as_ref())?;
-        self.short_links.delete_short_link(&link.id).await
     }
 }
 

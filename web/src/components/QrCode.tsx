@@ -22,7 +22,7 @@ export function QrCodeSvg({ value, size = 180, className = '' }: QrCodeSvgProps)
       type: 'svg',
       margin: 1,
       errorCorrectionLevel: 'M',
-      color: { dark: '#0f172a', light: '#ffffff' },
+      color: { dark: '#0b1c26', light: '#ffffff' },
     })
       .then((out) => {
         if (active) setSvg(out);
@@ -80,7 +80,7 @@ export function QrCodeModal({
       type: 'svg',
       margin: 2,
       errorCorrectionLevel: 'M',
-      color: { dark: '#0f172a', light: '#ffffff' },
+      color: { dark: '#0b1c26', light: '#ffffff' },
     });
     const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
     const dlUrl = URL.createObjectURL(blob);

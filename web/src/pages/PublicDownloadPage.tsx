@@ -26,6 +26,7 @@ import {
 import { QrCodeSvg } from '../components/QrCode';
 import { useToast } from '../components/Toast';
 import { api, ApiError } from '../lib/api';
+import { withBasePath } from '../lib/basePath';
 import {
   copyToClipboard,
   detectVisitorEnvironment,
@@ -44,22 +45,29 @@ import { useTheme } from '../lib/theme';
 import { ALL_PLATFORMS, type Platform } from '../types/api';
 
 interface PublicDownloadPageProps {
-  mode: 'app' | 'short';
-  slugOrCode: string;
+  slug: string;
 }
 
-export function PublicDownloadPage({ mode, slugOrCode }: PublicDownloadPageProps) {
+export function PublicDownloadPage({ slug }: PublicDownloadPageProps) {
   const { lang, toggleLang, t, formatApiError } = useI18n();
   const { resolved, toggleCompact } = useTheme();
   const { showToast } = useToast();
   const { search } = useLocation();
 
-  const initialChannel = useMemo(() => {
+  const queryParams = useMemo(() => {
     const params = new URLSearchParams(search);
-    return params.get('channel') || '';
+    const rawPlatform = (params.get('platform') || '').toLowerCase();
+    const platform: Platform | '' = ALL_PLATFORMS.includes(rawPlatform as Platform)
+      ? (rawPlatform as Platform)
+      : '';
+    return {
+      channel: params.get('channel') || '',
+      platform,
+      release: params.get('release') || '',
+    };
   }, [search]);
 
-  const [selectedChannel, setSelectedChannel] = useState(initialChannel);
+  const [selectedChannel, setSelectedChannel] = useState(queryParams.channel);
   const [selectedPlatform, setSelectedPlatform] = useState<Platform | null>(null);
   const [mobileQrOpen, setMobileQrOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(true);
@@ -74,20 +82,28 @@ export function PublicDownloadPage({ mode, slugOrCode }: PublicDownloadPageProps
   const env = useMemo(() => detectVisitorEnvironment(), []);
 
   useEffect(() => {
-    setSelectedChannel(initialChannel);
-  }, [initialChannel]);
+    setSelectedChannel(queryParams.channel);
+  }, [queryParams.channel]);
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['public-dist', mode, slugOrCode, mode === 'app' ? selectedChannel : ''],
+    queryKey: [
+      'public-dist',
+      slug,
+      selectedChannel,
+      queryParams.platform,
+      queryParams.release,
+    ],
     queryFn: () =>
-      mode === 'app'
-        ? api.publicApp(slugOrCode, selectedChannel || undefined)
-        : api.publicShort(slugOrCode),
+      api.publicApp(slug, {
+        channel: selectedChannel || undefined,
+        platform: queryParams.platform || undefined,
+        release: queryParams.release || undefined,
+      }),
     retry: false,
   });
 
   const origin = getPublicOrigin(data?.public_url);
-  const pageUrl = `${origin}${mode === 'short' ? `/s/${slugOrCode}` : `/d/${slugOrCode}`}`;
+  const pageUrl = `${origin}/d/${slug}${search || ''}`;
 
   const normalizedReleases = useMemo(
     () => (data?.releases ?? []).map((item) => normalizePublicRelease(item, origin)),
@@ -101,17 +117,16 @@ export function PublicDownloadPage({ mode, slugOrCode }: PublicDownloadPageProps
   );
 
   const activeChannelSlug = selectedChannel || data?.active_channel_slug || '';
-  const platformFilter = data?.platform_filter ?? data?.short_link?.platform_filter ?? null;
+  const platformFilter = data?.platform_filter ?? (queryParams.platform || null);
 
-  // Filter releases by selected channel (when client switches channels on short link too)
+  // Filter releases by selected channel
   const channelReleases = useMemo(() => {
-    if (!activeChannelSlug) return normalizedReleases;
-    const matched = normalizedReleases.filter((entry) => {
+    if (!activeChannelSlug || data?.pinned_release_id) return normalizedReleases;
+    return normalizedReleases.filter((entry) => {
       const chSlug = entry.channel_slug || channelById.get(entry.release.channel_id)?.slug;
       return !chSlug || chSlug === activeChannelSlug;
     });
-    return matched.length > 0 || mode === 'app' ? matched : normalizedReleases;
-  }, [normalizedReleases, activeChannelSlug, channelById, mode]);
+  }, [normalizedReleases, activeChannelSlug, channelById, data?.pinned_release_id]);
 
   const availablePlatforms = useMemo(() => {
     const present = new Set<Platform>(channelReleases.map((r) => r.release.platform));
@@ -151,8 +166,7 @@ export function PublicDownloadPage({ mode, slugOrCode }: PublicDownloadPageProps
     setUnlocking(true);
     try {
       await api.publicUnlock({
-        app_slug: mode === 'app' ? slugOrCode : data?.app?.slug,
-        short_code: mode === 'short' ? slugOrCode : undefined,
+        app_slug: slug,
         password: unlockPw,
       });
       setUnlockPw('');
@@ -236,7 +250,7 @@ export function PublicDownloadPage({ mode, slugOrCode }: PublicDownloadPageProps
   }
 
   const appIconUrl =
-    data.app.icon_url || (data.app.icon_key ? `/dl/apps/${data.app.slug}/icon` : null);
+    data.app.icon_url || (data.app.icon_key ? withBasePath(`/dl/apps/${data.app.slug}/icon`) : null);
 
   // Locked (password or private) state
   if (data.locked) {
@@ -476,9 +490,9 @@ export function PublicDownloadPage({ mode, slugOrCode }: PublicDownloadPageProps
           {release.platform === 'ios' && (iosProfileType || iosTeam || iosExpiry) && (
             <div className="sm:col-span-2 pt-2 border-t border-[var(--st-border)] space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[var(--st-cobalt)] shrink-0" />
+                <ShieldCheck className="w-4 h-4 text-[var(--st-accent)] shrink-0" />
                 {iosProfileType && (
-                  <span className="px-2 py-0.5 rounded-md bg-[var(--st-cobalt-soft)] text-[var(--st-cobalt)] font-medium">
+                  <span className="px-2 py-0.5 rounded-md bg-[var(--st-accent-soft)] text-[var(--st-accent)] font-medium">
                     {iosProfileType === 'enterprise'
                       ? t('pub.profile.enterprise')
                       : iosProfileType === 'ad_hoc'
@@ -583,7 +597,7 @@ export function PublicDownloadPage({ mode, slugOrCode }: PublicDownloadPageProps
                   <AppIconTile name={data.app.name} iconUrl={appIconUrl} size="lg" />
                   <div className="min-w-0 flex-1">
                     <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--st-ink)]">
-                      {data.short_link?.title || data.app.name}
+                      {data.app.name}
                     </h1>
                     {data.app.description && (
                       <p className="mt-1 text-sm text-[var(--st-ink-secondary)] leading-relaxed">
@@ -602,7 +616,7 @@ export function PublicDownloadPage({ mode, slugOrCode }: PublicDownloadPageProps
                           </span>
                           <Link
                             to={`/d/${data.app.slug}`}
-                            className="text-[var(--st-cobalt)] font-medium hover:underline"
+                            className="text-[var(--st-accent)] font-medium hover:underline"
                           >
                             {t('pub.viewAllPlatforms')}
                           </Link>
@@ -628,7 +642,7 @@ export function PublicDownloadPage({ mode, slugOrCode }: PublicDownloadPageProps
                           onClick={() => setSelectedChannel(ch.slug)}
                           className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer ${
                             active
-                              ? 'bg-[var(--st-cobalt-soft)] text-[var(--st-cobalt)] border-[var(--st-cobalt)]/30'
+                              ? 'bg-[var(--st-accent-soft)] text-[var(--st-accent)] border-[var(--st-accent)]/30'
                               : 'bg-[var(--st-surface)] text-[var(--st-ink-secondary)] border-[var(--st-border)] hover:bg-[var(--st-subtle)]'
                           }`}
                         >

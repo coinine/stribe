@@ -1,7 +1,7 @@
 //! `models`: Authoritative domain entities, value objects, and DTOs shared across Stribe.
 //!
 //! Single responsibility: define strongly-typed domain structures for Apps, Channels,
-//! Releases, ShortLinks, Users, Sessions, API Tokens, and Parsed Packages.
+//! Releases, Users, Sessions, API Tokens, and Parsed Packages.
 //! Excludes: persistence queries and HTTP serialization envelopes.
 
 use chrono::{DateTime, Utc};
@@ -210,8 +210,6 @@ pub enum TokenScope {
     ReleasesRead,
     #[serde(rename = "releases:write")]
     ReleasesWrite,
-    #[serde(rename = "shortlinks:write")]
-    ShortLinksWrite,
     #[serde(rename = "mcp")]
     Mcp,
     #[serde(rename = "admin")]
@@ -219,12 +217,11 @@ pub enum TokenScope {
 }
 
 impl TokenScope {
-    pub const ALL: [TokenScope; 7] = [
+    pub const ALL: [TokenScope; 6] = [
         TokenScope::AppsRead,
         TokenScope::AppsWrite,
         TokenScope::ReleasesRead,
         TokenScope::ReleasesWrite,
-        TokenScope::ShortLinksWrite,
         TokenScope::Mcp,
         TokenScope::Admin,
     ];
@@ -235,7 +232,6 @@ impl TokenScope {
             TokenScope::AppsWrite => "apps:write",
             TokenScope::ReleasesRead => "releases:read",
             TokenScope::ReleasesWrite => "releases:write",
-            TokenScope::ShortLinksWrite => "shortlinks:write",
             TokenScope::Mcp => "mcp",
             TokenScope::Admin => "admin",
         }
@@ -251,49 +247,12 @@ impl FromStr for TokenScope {
             "apps:write" => Ok(TokenScope::AppsWrite),
             "releases:read" => Ok(TokenScope::ReleasesRead),
             "releases:write" => Ok(TokenScope::ReleasesWrite),
-            "shortlinks:write" => Ok(TokenScope::ShortLinksWrite),
             "mcp" => Ok(TokenScope::Mcp),
             "admin" => Ok(TokenScope::Admin),
             other => Err(DomainError::validation_with_hint(
                 "INVALID_SCOPE",
                 format!("Unsupported token scope '{other}'"),
-                "Valid scopes: apps:read, apps:write, releases:read, releases:write, shortlinks:write, mcp, admin.",
-            )),
-        }
-    }
-}
-
-/// Target kind of a short link `/s/{code}`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ShortLinkTargetType {
-    App,
-    Channel,
-    Release,
-}
-
-impl ShortLinkTargetType {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            ShortLinkTargetType::App => "app",
-            ShortLinkTargetType::Channel => "channel",
-            ShortLinkTargetType::Release => "release",
-        }
-    }
-}
-
-impl FromStr for ShortLinkTargetType {
-    type Err = DomainError;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "app" => Ok(ShortLinkTargetType::App),
-            "channel" => Ok(ShortLinkTargetType::Channel),
-            "release" => Ok(ShortLinkTargetType::Release),
-            other => Err(DomainError::validation_with_hint(
-                "INVALID_TARGET_TYPE",
-                format!("Invalid short link target_type '{other}'"),
-                "Use one of: app, channel, release.",
+                "Valid scopes: apps:read, apps:write, releases:read, releases:write, mcp, admin.",
             )),
         }
     }
@@ -455,27 +414,6 @@ pub struct Release {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ShortLink {
-    pub id: String,
-    pub code: String,
-    pub target_type: ShortLinkTargetType,
-    pub app_id: String,
-    pub channel_id: Option<String>,
-    pub release_id: Option<String>,
-    pub platform_filter: Option<Platform>,
-    pub title: String,
-    #[serde(skip_serializing)]
-    pub password_hash: Option<String>,
-    pub has_password: bool,
-    pub expires_at: Option<DateTime<Utc>>,
-    pub click_count: i64,
-    pub is_active: bool,
-    pub created_by: Option<String>,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AuditLog {
     pub id: String,
     pub actor_user_id: Option<String>,
@@ -526,7 +464,6 @@ pub struct AppSummaryView {
     pub releases_count: i64,
     pub total_downloads: i64,
     pub latest_by_platform: Vec<PlatformLatestSummary>,
-    pub primary_short_code: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -534,7 +471,6 @@ pub struct PlatformOverview {
     pub total_apps: i64,
     pub total_releases: i64,
     pub total_downloads: i64,
-    pub total_short_links: i64,
     pub total_users: i64,
     pub storage_backend: String,
     pub recent_releases: Vec<RecentReleaseItem>,

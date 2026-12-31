@@ -1,7 +1,7 @@
-//! `crypto`: Pure cryptographic, identifier, slug, and short-code helpers.
+//! `crypto`: Pure cryptographic, identifier, and slug helpers.
 //!
 //! Single responsibility: password hashing (Argon2id), opaque token generation, SHA-256 digests,
-//! and strict input normalization for slugs and short link codes.
+//! and strict input normalization for app/channel slugs and usernames.
 
 use argon2::Argon2;
 use argon2::password_hash::{PasswordHash, PasswordHasher as _, PasswordVerifier, SaltString};
@@ -53,16 +53,16 @@ pub fn generate_opaque_token(prefix: &str) -> String {
     format!("{prefix}{}", hex::encode(raw))
 }
 
-const SHORT_CODE_ALPHABET: &[u8] = b"23456789abcdefghjkmnpqrstuvwxyz";
+const RANDOM_SUFFIX_ALPHABET: &[u8] = b"23456789abcdefghjkmnpqrstuvwxyz";
 
-/// Generate an unambiguous, URL-safe short code (no 0/O/1/l/I confusion).
-pub fn generate_short_code(len: usize) -> String {
+/// Generate an unambiguous, URL-safe random alphanumeric suffix (no 0/O/1/l/I confusion).
+pub fn generate_random_suffix(len: usize) -> String {
     let mut out = String::with_capacity(len);
     let mut buf = vec![0u8; len];
     OsRng.fill_bytes(&mut buf);
     for b in buf {
-        let idx = (b as usize) % SHORT_CODE_ALPHABET.len();
-        out.push(SHORT_CODE_ALPHABET[idx] as char);
+        let idx = (b as usize) % RANDOM_SUFFIX_ALPHABET.len();
+        out.push(RANDOM_SUFFIX_ALPHABET[idx] as char);
     }
     out
 }
@@ -92,36 +92,6 @@ pub fn normalize_and_validate_slug(raw: &str, field: &str) -> DomainResult<Strin
             "INVALID_SLUG",
             format!("{field} may only contain lowercase letters, digits, and '-'."),
             "Example: 'acme-app', 'beta-2'.",
-        ));
-    }
-    Ok(s)
-}
-
-/// Normalize and validate a short-link code (`a-z0-9-_`, 2..=48 chars, not colliding with reserved paths).
-pub fn normalize_and_validate_short_code(raw: &str) -> DomainResult<String> {
-    let s = raw.trim().to_ascii_lowercase();
-    if s.len() < 2 || s.len() > 48 {
-        return Err(DomainError::validation_with_hint(
-            "INVALID_SHORT_CODE",
-            "Short code must be between 2 and 48 characters.",
-            "Use lowercase letters, digits, '-', or '_' (e.g. 'app', 'crm-ios').",
-        ));
-    }
-    if !s
-        .bytes()
-        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
-    {
-        return Err(DomainError::validation_with_hint(
-            "INVALID_SHORT_CODE",
-            "Short code may only contain lowercase letters, digits, '-' and '_'.",
-            "Example: 'erp-beta' or 'x7k2m9'.",
-        ));
-    }
-    const RESERVED: &[&str] = &["api", "assets", "dl", "ota", "mcp", "healthz", "readyz"];
-    if RESERVED.contains(&s.as_str()) {
-        return Err(DomainError::validation(
-            "RESERVED_SHORT_CODE",
-            format!("Short code '{s}' is reserved."),
         ));
     }
     Ok(s)
@@ -177,7 +147,7 @@ pub fn slugify(input: &str) -> String {
     if trimmed.len() >= 2 {
         trimmed.chars().take(48).collect()
     } else {
-        format!("app-{}", generate_short_code(6))
+        format!("app-{}", generate_random_suffix(6))
     }
 }
 
@@ -205,9 +175,10 @@ mod tests {
     }
 
     #[test]
-    fn short_code_generation_is_valid() {
-        let code = generate_short_code(6);
-        assert_eq!(code.len(), 6);
-        assert!(normalize_and_validate_short_code(&code).is_ok());
+    fn random_suffix_and_slugify_are_valid() {
+        let suffix = generate_random_suffix(6);
+        assert_eq!(suffix.len(), 6);
+        assert!(normalize_and_validate_slug(&format!("app-{suffix}"), "slug").is_ok());
+        assert!(normalize_and_validate_slug(&slugify("中文应用"), "slug").is_ok());
     }
 }

@@ -17,8 +17,9 @@ All non-2xx JSON responses use:
 
 ## Authentication
 
-- Browser Console: Opaque session token in `HttpOnly; SameSite=Lax; Path=/` cookie `stribe_session` (`stbs_...`, SHA-256 hashed in SQLite; 24h sliding or 30d remember-me). State-changing requests verify `Origin` / `Sec-Fetch-Site`.
-- API / CI / MCP: `Authorization: Bearer stb_...` (SHA-256 hashed in SQLite, scoped with `apps:read`, `apps:write`, `releases:read`, `releases:write`, `shortlinks:write`, `mcp`, `admin`).
+- Browser Console: Opaque session token in `HttpOnly; SameSite=Lax; Path={base_path|/}` cookie `stribe_session` (`stbs_...`, SHA-256 hashed in SQLite; 24h sliding or 30d remember-me). State-changing requests verify `Origin` / `Sec-Fetch-Site`.
+- API / CI / MCP: `Authorization: Bearer stb_...` (SHA-256 hashed in SQLite, scoped with `apps:read`, `apps:write`, `releases:read`, `releases:write`, `mcp`, `admin`).
+- Subpath Deployment: Setting `STRIBE_PUBLIC_URL=https://example.com/stribe` automatically mounts all routes, cookies, OpenAPI servers, OTA manifests, and embedded SPA `<base href>` under `/stribe` while keeping root `/healthz` and `/readyz` probes active.
 
 ## Endpoints
 
@@ -47,8 +48,8 @@ All non-2xx JSON responses use:
 
 ### Apps, Channels, Members
 - `GET /api/v1/apps` -> `200 { apps: AppSummaryView[] }`
-- `POST /api/v1/apps` `{ name, slug?, description?, visibility?, download_password? }` -> `201 { app, channels, short_link }`
-- `GET /api/v1/apps/:slug` -> `200 { app, channels, short_links, latest_by_platform }`
+- `POST /api/v1/apps` `{ name, slug?, description?, visibility?, download_password? }` -> `201 { app, channels }`
+- `GET /api/v1/apps/:slug` -> `200 { app, channels, latest_by_platform }`
 - `PATCH /api/v1/apps/:slug` `{ name?, description?, visibility?, download_password?, default_channel_slug? }` -> `200 { app }`
 - `DELETE /api/v1/apps/:slug` -> `204`
 - `GET /api/v1/apps/:slug/channels` -> `200 { channels: Channel[] }`
@@ -64,18 +65,10 @@ All non-2xx JSON responses use:
 - `PATCH /api/v1/releases/:id` `{ changelog?, is_enabled? }` -> `200 { release }`
 - `DELETE /api/v1/releases/:id` -> `204`
 
-### Short Links
-- `GET /api/v1/short-links?app_slug=` -> `200 { short_links: ShortLink[] }`
-- `POST /api/v1/short-links` `{ app_slug, code?, target_type, channel_slug?, release_id?, platform_filter?, title?, password?, expires_at? }` -> `201 { short_link, url }`
-- `PATCH /api/v1/short-links/:id` `{ is_active }` -> `200 { short_link }`
-- `DELETE /api/v1/short-links/:id` -> `204`
-
 ### Public Distribution & OTA
-- `GET /api/v1/public/apps/:slug?channel=` -> `PublicDistributionResponse`
-- `GET /api/v1/public/short/:code` -> `PublicDistributionResponse`
-- `POST /api/v1/public/unlock` `{ app_slug?, short_code?, password }` -> `200 { unlocked: true }`
-- `GET /d/:slug` -> SPA download page (with server-injected `<title>` & OpenGraph tags)
-- `GET /s/:code` -> SPA short-link download page (with server-injected `<title>` & OpenGraph tags)
+- `GET /api/v1/public/apps/:slug?channel=&platform=&release=` -> `PublicDistributionResponse`
+- `POST /api/v1/public/unlock` `{ app_slug, password }` -> `200 { unlocked: true }`
+- `GET /d/:slug` -> SPA download page (supports optional `?channel=&platform=&release=`, with server-injected `<base>`, `<title>`, & OpenGraph tags)
 - `GET /dl/:release_id/package` -> Binary download (proxy stream or 302 S3 presigned URL)
 - `GET /dl/:release_id/icon` -> Release icon image
 - `GET /dl/apps/:slug/icon` -> App icon image

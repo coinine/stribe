@@ -5,7 +5,6 @@ import {
   Bot,
   KeyRound,
   LayoutDashboard,
-  Link2,
   Search,
   UserCog,
   Users,
@@ -13,6 +12,7 @@ import {
 import { ModalDialog } from './ModalDialog';
 import { AppIconTile } from './BrandMarks';
 import { api } from '../lib/api';
+import { withBasePath } from '../lib/basePath';
 import { useI18n } from '../lib/i18n';
 import { useNavigate } from '../lib/router';
 import type { User } from '../types/api';
@@ -43,13 +43,12 @@ export function CommandPalette({ open, onClose, user }: CommandPaletteProps) {
     const base = [
       { to: '/', label: t('nav.overview'), icon: LayoutDashboard },
       { to: '/apps', label: t('nav.apps'), icon: AppWindow },
-      { to: '/short-links', label: t('nav.shortLinks'), icon: Link2 },
       { to: '/tokens', label: t('nav.tokens'), icon: KeyRound },
       { to: '/ai', label: t('nav.ai'), icon: Bot },
       { to: '/account', label: t('nav.account'), icon: UserCog },
     ];
     if (user.role === 'admin') {
-      base.splice(5, 0, { to: '/users', label: t('nav.users'), icon: Users });
+      base.splice(4, 0, { to: '/users', label: t('nav.users'), icon: Users });
     }
     return base;
   }, [t, user.role]);
@@ -158,7 +157,7 @@ export function CommandPalette({ open, onClose, user }: CommandPaletteProps) {
                       <span className="flex items-center gap-2.5 min-w-0">
                         <AppIconTile
                           name={app.name}
-                          iconUrl={app.icon_key ? `/dl/apps/${app.slug}/icon` : null}
+                          iconUrl={app.icon_key ? withBasePath(`/dl/apps/${app.slug}/icon`) : null}
                           size="sm"
                         />
                         <span className="truncate font-medium">{app.name}</span>

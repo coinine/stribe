@@ -10,7 +10,7 @@ pub fn build_openapi_spec(public_url: &str) -> Value {
         "info": {
             "title": "Stribe Internal App Distribution API",
             "version": env!("CARGO_PKG_VERSION"),
-            "description": "Self-hosted Rust App Distribution Platform for Android (.apk), iOS (.ipa), and HarmonyOS NEXT (.hap) with SQLite metadata, S3-compatible object storage, short links, and native MCP support.",
+            "description": "Self-hosted Rust App Distribution Platform for Android (.apk), iOS (.ipa), and HarmonyOS NEXT (.hap) with SQLite metadata, S3-compatible object storage, and native MCP support.",
             "license": {
                 "name": "Apache-2.0",
                 "url": "https://www.apache.org/licenses/LICENSE-2.0"
@@ -93,7 +93,7 @@ pub fn build_openapi_spec(public_url: &str) -> Value {
                 "post": { "summary": "Create a new application", "responses": { "201": { "description": "App created" } } }
             },
             "/api/v1/apps/{slug}": {
-                "get": { "summary": "Get application details, channels, and short links", "parameters": [{ "name": "slug", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "App detail" } } },
+                "get": { "summary": "Get application details, channels, and latest platform builds", "parameters": [{ "name": "slug", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "App detail" } } },
                 "patch": { "summary": "Update application metadata or visibility", "parameters": [{ "name": "slug", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "Updated app" } } },
                 "delete": { "summary": "Delete application and its artifacts", "parameters": [{ "name": "slug", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "204": { "description": "Deleted" } } }
             },
@@ -143,10 +143,6 @@ pub fn build_openapi_spec(public_url: &str) -> Value {
                 "patch": { "summary": "Update release changelog or enabled state", "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "Updated release" } } },
                 "delete": { "summary": "Delete release and S3 artifact", "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "204": { "description": "Deleted" } } }
             },
-            "/api/v1/short-links": {
-                "get": { "summary": "List short links", "responses": { "200": { "description": "Short links" } } },
-                "post": { "summary": "Create a short link (/s/{code})", "responses": { "201": { "description": "Short link created" } } }
-            },
             "/api/v1/tokens": {
                 "get": { "summary": "List API tokens", "responses": { "200": { "description": "Tokens" } } },
                 "post": { "summary": "Create scoped API token (plaintext shown once)", "responses": { "201": { "description": "Token created" } } }
@@ -154,6 +150,19 @@ pub fn build_openapi_spec(public_url: &str) -> Value {
             "/api/v1/users": {
                 "get": { "summary": "List all users (admin only)", "responses": { "200": { "description": "Users" } } },
                 "post": { "summary": "Create user account (admin only)", "responses": { "201": { "description": "User created" } } }
+            },
+            "/api/v1/public/apps/{slug}": {
+                "get": {
+                    "summary": "Get public distribution payload for an app",
+                    "security": [],
+                    "parameters": [
+                        { "name": "slug", "in": "path", "required": true, "schema": { "type": "string" } },
+                        { "name": "channel", "in": "query", "schema": { "type": "string" } },
+                        { "name": "platform", "in": "query", "schema": { "$ref": "#/components/schemas/Platform" } },
+                        { "name": "release", "in": "query", "schema": { "type": "string" } }
+                    ],
+                    "responses": { "200": { "description": "Public distribution payload" } }
+                }
             },
             "/mcp": {
                 "post": { "summary": "Model Context Protocol (MCP) Streamable HTTP JSON-RPC 2.0 endpoint", "responses": { "200": { "description": "JSON-RPC response" } } }

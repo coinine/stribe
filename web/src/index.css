@@ -8,62 +8,62 @@
 }
 
 /* ============================================================================
- * Stribe Design Tokens — Cloudflare Precision x Cove (base-rhea) Clarity
+ * Stribe Design Tokens — Unified Sky-Cyan-Teal Precision Palette (#7cdaff ramp)
  * Supports system default + explicit light/dark override via <meta name="color-scheme">
  * ============================================================================ */
 :root {
   color-scheme: light dark;
 
-  /* Raw light palette */
-  --st-canvas-light: #f7f8fa;
+  /* Raw light palette — crisp sky-tinted neutrals + deeper accessible sky-cyan-teal */
+  --st-canvas-light: #f4f8fa;
   --st-surface-light: #ffffff;
-  --st-sidebar-light: #f3f5f8;
-  --st-subtle-light: #eef2f6;
-  --st-hover-light: #e7ecf3;
-  --st-border-light: #e2e7ef;
-  --st-border-strong-light: #cbd5e1;
-  --st-ink-light: #0f172a;
-  --st-ink-secondary-light: #475569;
-  --st-ink-muted-light: #526074;
-  --st-brand-light: #c9440d;
-  --st-brand-hover-light: #b33b0a;
-  --st-brand-mark-light: #d94e14;
+  --st-sidebar-light: #edf3f6;
+  --st-subtle-light: #e6eff4;
+  --st-hover-light: #dce9f0;
+  --st-border-light: #d8e4ec;
+  --st-border-strong-light: #b7cbd8;
+  --st-ink-light: #0b1c26;
+  --st-ink-secondary-light: #3a5261;
+  --st-ink-muted-light: #4e6776;
+  --st-brand-light: #03779e;
+  --st-brand-hover-light: #026282;
+  --st-brand-mark-light: #0e9bc4;
   --st-brand-ink-light: #ffffff;
-  --st-brand-soft-light: #fff3ed;
-  --st-brand-soft-ink-light: #a63407;
-  --st-cobalt-light: #0051c3;
-  --st-cobalt-hover-light: #003e96;
-  --st-cobalt-soft-light: #edf4ff;
-  --st-success-light: #117a37;
-  --st-success-soft-light: #ecfdf3;
+  --st-brand-soft-light: #e5f6fd;
+  --st-brand-soft-ink-light: #065873;
+  --st-accent-light: #027296;
+  --st-accent-hover-light: #025b78;
+  --st-accent-soft-light: #e5f6fd;
+  --st-success-light: #0f7645;
+  --st-success-soft-light: #ebfbf3;
   --st-warning-light: #9a5b04;
   --st-warning-soft-light: #fef7e6;
   --st-danger-light: #b91c1c;
   --st-danger-hover-light: #991b1b;
   --st-danger-soft-light: #fef2f2;
-  --st-scroll-track-light: #f1f4f8;
-  --st-scroll-thumb-light: #94a3b8;
+  --st-scroll-track-light: #edf3f6;
+  --st-scroll-thumb-light: #8ca6b6;
 
-  /* Raw dark palette */
-  --st-canvas-dark: #0b0e14;
-  --st-surface-dark: #121721;
-  --st-sidebar-dark: #0e121a;
-  --st-subtle-dark: #182030;
-  --st-hover-dark: #202a3d;
-  --st-border-dark: rgba(255, 255, 255, 0.09);
-  --st-border-strong-dark: rgba(255, 255, 255, 0.17);
-  --st-ink-dark: #f1f5f9;
-  --st-ink-secondary-dark: #a6b4c8;
-  --st-ink-muted-dark: #8c9bb3;
-  --st-brand-dark: #f97316;
-  --st-brand-hover-dark: #fb923c;
-  --st-brand-mark-dark: #f97316;
-  --st-brand-ink-dark: #0b0e14;
-  --st-brand-soft-dark: rgba(249, 115, 22, 0.15);
-  --st-brand-soft-ink-dark: #fdba74;
-  --st-cobalt-dark: #60a5fa;
-  --st-cobalt-hover-dark: #93c5fd;
-  --st-cobalt-soft-dark: rgba(96, 165, 250, 0.14);
+  /* Raw dark palette — deep oceanic slate + luminous #7cdaff sky-cyan-teal */
+  --st-canvas-dark: #081117;
+  --st-surface-dark: #0e1a22;
+  --st-sidebar-dark: #0b151c;
+  --st-subtle-dark: #14242f;
+  --st-hover-dark: #1b303f;
+  --st-border-dark: rgba(124, 218, 255, 0.11);
+  --st-border-strong-dark: rgba(124, 218, 255, 0.22);
+  --st-ink-dark: #edf7fb;
+  --st-ink-secondary-dark: #a4c1d1;
+  --st-ink-muted-dark: #84a5b8;
+  --st-brand-dark: #55cef5;
+  --st-brand-hover-dark: #7cdaff;
+  --st-brand-mark-dark: #7cdaff;
+  --st-brand-ink-dark: #061c26;
+  --st-brand-soft-dark: rgba(124, 218, 255, 0.13);
+  --st-brand-soft-ink-dark: #8ee0ff;
+  --st-accent-dark: #7cdaff;
+  --st-accent-hover-dark: #a3e6ff;
+  --st-accent-soft-dark: rgba(124, 218, 255, 0.13);
   --st-success-dark: #4ade80;
   --st-success-soft-dark: rgba(74, 222, 128, 0.13);
   --st-warning-dark: #fbbf24;
@@ -71,8 +71,8 @@
   --st-danger-dark: #f87171;
   --st-danger-hover-dark: #fca5a5;
   --st-danger-soft-dark: rgba(248, 113, 113, 0.15);
-  --st-scroll-track-dark: #0e121a;
-  --st-scroll-thumb-dark: #475569;
+  --st-scroll-track-dark: #0b151c;
+  --st-scroll-thumb-dark: #385566;
 
   /* Default (light) semantic tokens — fallback for older browsers */
   --st-canvas: var(--st-canvas-light);
@@ -91,9 +91,9 @@
   --st-brand-ink: var(--st-brand-ink-light);
   --st-brand-soft: var(--st-brand-soft-light);
   --st-brand-soft-ink: var(--st-brand-soft-ink-light);
-  --st-cobalt: var(--st-cobalt-light);
-  --st-cobalt-hover: var(--st-cobalt-hover-light);
-  --st-cobalt-soft: var(--st-cobalt-soft-light);
+  --st-accent: var(--st-accent-light);
+  --st-accent-hover: var(--st-accent-hover-light);
+  --st-accent-soft: var(--st-accent-soft-light);
   --st-success: var(--st-success-light);
   --st-success-soft: var(--st-success-soft-light);
   --st-warning: var(--st-warning-light);
@@ -129,9 +129,9 @@
     --st-brand-ink: var(--st-brand-ink-dark);
     --st-brand-soft: var(--st-brand-soft-dark);
     --st-brand-soft-ink: var(--st-brand-soft-ink-dark);
-    --st-cobalt: var(--st-cobalt-dark);
-    --st-cobalt-hover: var(--st-cobalt-hover-dark);
-    --st-cobalt-soft: var(--st-cobalt-soft-dark);
+    --st-accent: var(--st-accent-dark);
+    --st-accent-hover: var(--st-accent-hover-dark);
+    --st-accent-soft: var(--st-accent-soft-dark);
     --st-success: var(--st-success-dark);
     --st-success-soft: var(--st-success-soft-dark);
     --st-warning: var(--st-warning-dark);
@@ -160,9 +160,9 @@
     --st-brand-ink: light-dark(var(--st-brand-ink-light), var(--st-brand-ink-dark));
     --st-brand-soft: light-dark(var(--st-brand-soft-light), var(--st-brand-soft-dark));
     --st-brand-soft-ink: light-dark(var(--st-brand-soft-ink-light), var(--st-brand-soft-ink-dark));
-    --st-cobalt: light-dark(var(--st-cobalt-light), var(--st-cobalt-dark));
-    --st-cobalt-hover: light-dark(var(--st-cobalt-hover-light), var(--st-cobalt-hover-dark));
-    --st-cobalt-soft: light-dark(var(--st-cobalt-soft-light), var(--st-cobalt-soft-dark));
+    --st-accent: light-dark(var(--st-accent-light), var(--st-accent-dark));
+    --st-accent-hover: light-dark(var(--st-accent-hover-light), var(--st-accent-hover-dark));
+    --st-accent-soft: light-dark(var(--st-accent-soft-light), var(--st-accent-soft-dark));
     --st-success: light-dark(var(--st-success-light), var(--st-success-dark));
     --st-success-soft: light-dark(var(--st-success-soft-light), var(--st-success-soft-dark));
     --st-warning: light-dark(var(--st-warning-light), var(--st-warning-dark));
@@ -176,7 +176,7 @@
 
   /* Browser surfaces — never transition scrollbar-color (WebKit flicker bug) */
   scrollbar-color: var(--st-scroll-thumb) var(--st-scroll-track);
-  accent-color: var(--st-cobalt);
+  accent-color: var(--st-brand);
 }
 
 @supports not (scrollbar-color: auto) {
@@ -208,8 +208,8 @@ body {
 }
 
 ::selection {
-  background-color: var(--st-cobalt-soft);
-  color: var(--st-cobalt);
+  background-color: var(--st-accent-soft);
+  color: var(--st-accent);
 }
 
 h1,
@@ -271,7 +271,7 @@ a {
 button:focus-visible,
 a:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--st-cobalt);
+  outline: 2px solid var(--st-accent);
   outline-offset: 2px;
 }
 

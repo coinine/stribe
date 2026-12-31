@@ -211,7 +211,7 @@ impl McpServer {
                     "name": "stribe",
                     "version": env!("CARGO_PKG_VERSION")
                 },
-                "instructions": "Stribe internal mobile app distribution server supporting Android (.apk), iOS (.ipa), and HarmonyOS NEXT (.hap). Use list_apps or get_platform_overview to inspect apps, get_install_links to obtain ready-to-share download/OTA URLs, and manage channels, releases, and /s/{code} short links."
+                "instructions": "Stribe internal mobile app distribution server supporting Android (.apk), iOS (.ipa), and HarmonyOS NEXT (.hap). Use list_apps or get_platform_overview to inspect apps, get_install_links to obtain ready-to-share /d/{slug} download and OTA URLs, and manage channels and releases."
             }),
         )
     }

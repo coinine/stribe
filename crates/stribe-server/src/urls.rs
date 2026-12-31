@@ -1,4 +1,4 @@
-//! `urls`: Single source of truth for constructing Stribe download, icon, short-link, and OTA URLs.
+//! `urls`: Single source of truth for constructing Stribe download, icon, and OTA URLs.
 //!
 //! Single responsibility: build canonical public URLs for Android, iOS (`itms-services://`),
 //! and HarmonyOS NEXT (`store://enterprise/manifest`) releases.
@@ -61,8 +61,4 @@ pub fn build_install_urls(public_url: &str, app_slug: &str, release: &Release) -
         harmony_manifest_url,
         harmony_enterprise_url,
     }
-}
-
-pub fn build_short_link_url(public_url: &str, code: &str) -> String {
-    format!("{}/s/{code}", public_url.trim_end_matches('/'))
 }

@@ -50,7 +50,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               ? 'text-[var(--st-success)]'
               : item.variant === 'error'
                 ? 'text-[var(--st-danger)]'
-                : 'text-[var(--st-cobalt)]';
+                : 'text-[var(--st-accent)]';
           return (
             <div
               key={item.id}

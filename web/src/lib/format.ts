@@ -1,4 +1,5 @@
 import type { InstallUrls, Platform, PublicReleaseEntry, Release } from '../types/api';
+import { BASE_PATH } from './basePath';
 
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '0 B';
@@ -53,7 +54,7 @@ export function getPublicOrigin(configuredPublicUrl?: string | null): string {
   if (configuredPublicUrl && /^https?:\/\//i.test(configuredPublicUrl.trim())) {
     return configuredPublicUrl.trim().replace(/\/+$/, '');
   }
-  return window.location.origin;
+  return `${window.location.origin}${BASE_PATH}`;
 }
 
 export interface ResolvedInstallUrls {

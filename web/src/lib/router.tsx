@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { stripBasePath, withBasePath } from './basePath';
 
 interface RouterLocation {
   pathname: string;
@@ -14,7 +15,7 @@ const RouterContext = createContext<RouterContextValue | null>(null);
 
 function readLocation(): RouterLocation {
   return {
-    pathname: window.location.pathname || '/',
+    pathname: stripBasePath(window.location.pathname || '/'),
     search: window.location.search || '',
   };
 }
@@ -29,14 +30,14 @@ export function RouterProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const navigate = useCallback((to: string, options?: { replace?: boolean }) => {
-    const url = new URL(to, window.location.origin);
+    const url = new URL(withBasePath(to), window.location.origin);
     const nextPath = `${url.pathname}${url.search}${url.hash}`;
     if (options?.replace) {
       window.history.replaceState(null, '', nextPath);
     } else {
       window.history.pushState(null, '', nextPath);
     }
-    setLocation({ pathname: url.pathname, search: url.search });
+    setLocation({ pathname: stripBasePath(url.pathname), search: url.search });
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
 
@@ -85,7 +86,7 @@ export function Link({ to, replace, onClick, children, ...rest }: LinkProps) {
   };
 
   return (
-    <a href={to} onClick={handleClick} {...rest}>
+    <a href={withBasePath(to)} onClick={handleClick} {...rest}>
       {children}
     </a>
   );

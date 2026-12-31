@@ -51,12 +51,6 @@ pub fn app_download_page_url(
     }
 }
 
-/// Build the full short-link URL (`/s/{code}`).
-pub fn short_link_url(public_url: &str, code: &str) -> String {
-    let base = public_url.trim_end_matches('/');
-    format!("{base}/s/{code}")
-}
-
 /// Build direct binary download and OTA manifest/scheme install URLs for a release.
 pub fn release_install_urls(
     public_url: &str,

@@ -294,7 +294,6 @@ export function AiMcpPage({ publicUrl }: { publicUrl?: string }) {
                     <option value="get_app">get_app</option>
                     <option value="list_releases">list_releases</option>
                     <option value="get_install_links">get_install_links</option>
-                    <option value="list_short_links">list_short_links</option>
                   </>
                 )}
               </select>

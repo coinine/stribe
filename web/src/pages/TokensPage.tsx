@@ -304,7 +304,7 @@ export function TokensPage({ user, publicUrl }: { user: User; publicUrl?: string
                     key={scope}
                     className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-mono cursor-pointer transition-colors ${
                       checked
-                        ? 'border-[var(--st-cobalt)] bg-[var(--st-cobalt-soft)] text-[var(--st-cobalt)]'
+                        ? 'border-[var(--st-accent)] bg-[var(--st-accent-soft)] text-[var(--st-accent)]'
                         : 'border-[var(--st-border)] bg-[var(--st-surface)] text-[var(--st-ink-secondary)] hover:bg-[var(--st-subtle)]'
                     }`}
                   >

@@ -13,8 +13,7 @@ use percent_encoding::utf8_percent_encode;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use stribe_core::{
-    App, AppVisibility, Channel, DomainError, Platform, Policy, Release, ShortLink,
-    ShortLinkTargetType,
+    App, AppVisibility, Channel, DomainError, Platform, Policy, Release,
     manifest::{HarmonyManifestParams, render_harmony_manifest_json5, render_ios_manifest_plist},
 };
 
@@ -32,6 +31,8 @@ const DOWNLOAD_SIG_TTL_SECS: i64 = 30 * 60;
 #[derive(Deserialize)]
 pub struct PublicAppQuery {
     pub channel: Option<String>,
+    pub platform: Option<Platform>,
+    pub release: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -56,18 +57,6 @@ pub struct PublicAppInfo {
     pub harmony_bundle_name: Option<String>,
 }
 
-#[derive(Serialize)]
-pub struct PublicShortLinkMeta {
-    pub id: String,
-    pub code: String,
-    pub title: String,
-    pub target_type: ShortLinkTargetType,
-    pub platform_filter: Option<Platform>,
-    pub channel_id: Option<String>,
-    pub release_id: Option<String>,
-    pub has_password: bool,
-}
-
 #[derive(Clone, Serialize)]
 pub struct PublicReleaseEntry {
     pub release: Release,
@@ -81,8 +70,6 @@ pub struct PublicDistributionResponse {
     pub locked: bool,
     pub lock_reason: Option<&'static str>,
     pub app: PublicAppInfo,
-    pub short_link: Option<PublicShortLinkMeta>,
-    pub short_code: Option<String>,
     pub channels: Vec<Channel>,
     pub active_channel_slug: Option<String>,
     pub platform_filter: Option<Platform>,
@@ -106,63 +93,8 @@ pub async fn get_public_app(
         &jar,
         app,
         q.channel.as_deref(),
-        None,
-        false,
-    )
-    .await?;
-    Ok(Json(resp))
-}
-
-pub async fn get_public_short_link(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    jar: CookieJar,
-    Path(code): Path<String>,
-    Query(q): Query<PublicAppQuery>,
-) -> Result<Json<PublicDistributionResponse>, ApiError> {
-    let (link, app) = state
-        .services
-        .short_links
-        .resolve_public_code(&code)
-        .await?;
-    let _ = state.services.short_links.record_click(&link.id).await;
-
-    if link.has_password {
-        let scope_id = format!("short:{}", link.id);
-        let unlocked = has_valid_unlock_cookie(&jar, &state.signing_secret, &scope_id);
-        let authed_member = is_authenticated_app_reader(&state, &headers, &jar, &app).await;
-        if !unlocked && !authed_member {
-            return Ok(Json(locked_response(
-                &state.config.public_url,
-                app,
-                Some(&link),
-                "password",
-            )));
-        }
-    }
-
-    let channel_override = if let Some(ch_q) = q.channel.as_deref().filter(|s| !s.is_empty()) {
-        Some(ch_q.to_string())
-    } else if let Some(ch_id) = &link.channel_id {
-        state
-            .db
-            .channel_repo()
-            .find_by_id(ch_id)
-            .await?
-            .map(|c| c.slug)
-    } else {
-        None
-    };
-
-    let bypass_app_password = link.has_password;
-    let resp = build_public_payload(
-        &state,
-        &headers,
-        &jar,
-        app,
-        channel_override.as_deref(),
-        Some(&link),
-        bypass_app_password,
+        q.platform,
+        q.release.as_deref(),
     )
     .await?;
     Ok(Json(resp))
@@ -170,8 +102,7 @@ pub async fn get_public_short_link(
 
 #[derive(Deserialize)]
 pub struct UnlockRequest {
-    pub app_slug: Option<String>,
-    pub short_code: Option<String>,
+    pub app_slug: String,
     pub password: String,
 }
 
@@ -188,68 +119,33 @@ pub async fn unlock_public(
 ) -> Result<(CookieJar, Json<UnlockResponse>), ApiError> {
     verify_csrf_origin(&state.config, &headers)?;
 
-    if let Some(code) = req.short_code.as_deref().filter(|s| !s.is_empty()) {
-        let (link, app) = state.services.short_links.resolve_public_code(code).await?;
-        let ok = if link.has_password {
-            state
-                .services
-                .short_links
-                .verify_short_link_password(&link, &req.password)
-                .await?
-        } else {
-            state
-                .services
-                .apps
-                .verify_app_download_password(&app, &req.password)
-                .await?
-        };
-        if !ok {
-            return Err(ApiError(DomainError::unauthorized(
-                "INVALID_DOWNLOAD_PASSWORD",
-                "Incorrect download password.",
-            )));
-        }
-        let mut updated_jar = jar;
-        if link.has_password {
-            updated_jar = updated_jar.add(build_unlock_cookie(
-                &state.signing_secret,
-                &format!("short:{}", link.id),
-                state.config.cookie_secure,
-            ));
-        }
-        updated_jar = updated_jar.add(build_unlock_cookie(
-            &state.signing_secret,
-            &format!("app:{}", app.id),
-            state.config.cookie_secure,
-        ));
-        return Ok((updated_jar, Json(UnlockResponse { unlocked: true })));
+    let slug = req.app_slug.trim();
+    if slug.is_empty() {
+        return Err(ApiError(DomainError::validation(
+            "APP_SLUG_REQUIRED",
+            "Provide 'app_slug' to unlock.",
+        )));
     }
-
-    if let Some(slug) = req.app_slug.as_deref().filter(|s| !s.is_empty()) {
-        let app = state.services.apps.get_app_public_by_slug(slug).await?;
-        if !state
-            .services
-            .apps
-            .verify_app_download_password(&app, &req.password)
-            .await?
-        {
-            return Err(ApiError(DomainError::unauthorized(
-                "INVALID_DOWNLOAD_PASSWORD",
-                "Incorrect download password.",
-            )));
-        }
-        let cookie = build_unlock_cookie(
-            &state.signing_secret,
-            &format!("app:{}", app.id),
-            state.config.cookie_secure,
-        );
-        return Ok((jar.add(cookie), Json(UnlockResponse { unlocked: true })));
+    let app = state.services.apps.get_app_public_by_slug(slug).await?;
+    if !state
+        .services
+        .apps
+        .verify_app_download_password(&app, &req.password)
+        .await?
+    {
+        return Err(ApiError(DomainError::unauthorized(
+            "INVALID_DOWNLOAD_PASSWORD",
+            "Incorrect download password.",
+        )));
     }
-
-    Err(ApiError(DomainError::validation(
-        "TARGET_REQUIRED",
-        "Provide either 'app_slug' or 'short_code' to unlock.",
-    )))
+    let cookie_path = state.config.cookie_path();
+    let cookie = build_unlock_cookie(
+        &state.signing_secret,
+        &format!("app:{}", app.id),
+        state.config.cookie_secure,
+        &cookie_path,
+    );
+    Ok((jar.add(cookie), Json(UnlockResponse { unlocked: true })))
 }
 
 pub async fn download_package(
@@ -521,35 +417,21 @@ fn to_public_app_info(public_url: &str, app: App) -> PublicAppInfo {
     }
 }
 
-fn to_short_link_meta(link: &ShortLink) -> PublicShortLinkMeta {
-    PublicShortLinkMeta {
-        id: link.id.clone(),
-        code: link.code.clone(),
-        title: link.title.clone(),
-        target_type: link.target_type,
-        platform_filter: link.platform_filter,
-        channel_id: link.channel_id.clone(),
-        release_id: link.release_id.clone(),
-        has_password: link.has_password,
-    }
-}
-
 fn locked_response(
     public_url: &str,
     app: App,
-    short_link: Option<&ShortLink>,
+    platform_filter: Option<Platform>,
+    pinned_release_id: Option<String>,
     reason: &'static str,
 ) -> PublicDistributionResponse {
     PublicDistributionResponse {
         locked: true,
         lock_reason: Some(reason),
         app: to_public_app_info(public_url, app),
-        short_link: short_link.map(to_short_link_meta),
-        short_code: short_link.map(|l| l.code.clone()),
         channels: Vec::new(),
         active_channel_slug: None,
-        platform_filter: short_link.and_then(|l| l.platform_filter),
-        pinned_release_id: short_link.and_then(|l| l.release_id.clone()),
+        platform_filter,
+        pinned_release_id,
         latest_by_platform: HashMap::new(),
         releases: Vec::new(),
         public_url: public_url.to_string(),
@@ -562,24 +444,28 @@ async fn build_public_payload(
     jar: &CookieJar,
     app: App,
     requested_channel: Option<&str>,
-    short_link: Option<&ShortLink>,
-    bypass_app_password: bool,
+    platform_filter: Option<Platform>,
+    pinned_release: Option<&str>,
 ) -> Result<PublicDistributionResponse, ApiError> {
+    let pinned_release_id = pinned_release
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToString::to_string);
+
     let needs_signed_links = match app.visibility {
         AppVisibility::PublicLink => false,
         AppVisibility::Password => {
-            if !bypass_app_password {
-                let unlocked =
-                    has_valid_unlock_cookie(jar, &state.signing_secret, &format!("app:{}", app.id));
-                let authed_member = is_authenticated_app_reader(state, headers, jar, &app).await;
-                if !unlocked && !authed_member {
-                    return Ok(locked_response(
-                        &state.config.public_url,
-                        app,
-                        short_link,
-                        "password",
-                    ));
-                }
+            let unlocked =
+                has_valid_unlock_cookie(jar, &state.signing_secret, &format!("app:{}", app.id));
+            let authed_member = is_authenticated_app_reader(state, headers, jar, &app).await;
+            if !unlocked && !authed_member {
+                return Ok(locked_response(
+                    &state.config.public_url,
+                    app,
+                    platform_filter,
+                    pinned_release_id,
+                    "password",
+                ));
             }
             true
         }
@@ -588,7 +474,8 @@ async fn build_public_payload(
                 return Ok(locked_response(
                     &state.config.public_url,
                     app,
-                    short_link,
+                    platform_filter,
+                    pinned_release_id,
                     "private",
                 ));
             }
@@ -612,12 +499,9 @@ async fn build_public_payload(
         None => (None, app.default_channel_slug.clone()),
     };
 
-    let platform_filter = short_link.and_then(|l| l.platform_filter);
-    let pinned_release_id = short_link.and_then(|l| l.release_id.clone());
-
     let raw_releases = if let Some(ref pinned_id) = pinned_release_id {
         match state.services.releases.get_release_public(pinned_id).await {
-            Ok((rel, _)) if rel.is_enabled => vec![rel],
+            Ok((rel, _)) if rel.is_enabled && rel.app_id == app.id => vec![rel],
             _ => Vec::new(),
         }
     } else {
@@ -626,6 +510,12 @@ async fn build_public_payload(
             .releases
             .list_releases_public(&app.id, active_channel_id, platform_filter, 60)
             .await?
+    };
+
+    let effective_platform_filter = if pinned_release_id.is_some() {
+        raw_releases.first().map(|r| r.platform).or(platform_filter)
+    } else {
+        platform_filter
     };
 
     let mut latest_by_platform: HashMap<String, PublicReleaseEntry> = HashMap::new();
@@ -657,11 +547,9 @@ async fn build_public_payload(
         locked: false,
         lock_reason: None,
         app: to_public_app_info(&state.config.public_url, app),
-        short_link: short_link.map(to_short_link_meta),
-        short_code: short_link.map(|l| l.code.clone()),
         channels,
         active_channel_slug: Some(active_channel_slug),
-        platform_filter,
+        platform_filter: effective_platform_filter,
         pinned_release_id,
         latest_by_platform,
         releases: releases_view,

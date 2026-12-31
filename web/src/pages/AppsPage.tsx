@@ -7,6 +7,7 @@ import { QrCodeModal } from '../components/QrCode';
 import { DataCell, ResponsiveTable } from '../components/ResponsiveTable';
 import { useToast } from '../components/Toast';
 import { api } from '../lib/api';
+import { withBasePath } from '../lib/basePath';
 import { copyToClipboard, formatNumber, getPublicOrigin } from '../lib/format';
 import { useI18n } from '../lib/i18n';
 import { Link, useNavigate } from '../lib/router';
@@ -37,7 +38,7 @@ function PlatformMatrixStrip({ item }: { item: AppSummaryView }) {
             ? 'border-emerald-600/25 bg-emerald-500/8 text-emerald-800 dark:text-emerald-300'
             : platform === 'ios'
               ? 'border-slate-500/30 bg-slate-500/10 text-[var(--st-ink)]'
-              : 'border-blue-600/25 bg-blue-500/10 text-blue-800 dark:text-blue-300';
+              : 'border-cyan-600/25 bg-cyan-500/10 text-cyan-900 dark:text-cyan-300 dark:border-cyan-400/25';
         return (
           <span
             key={platform}
@@ -207,16 +208,15 @@ export function AppsPage({ user, publicUrl }: { user: User; publicUrl?: string }
           headers={[
             t('apps.colApp'),
             t('apps.colMatrix'),
-            t('apps.colShortLink'),
+            t('apps.colDownloadLink'),
             t('apps.colVisibility'),
             t('apps.colDownloads'),
             t('common.actions'),
           ]}
         >
           {filtered.map((item) => {
-            const sharePath = item.primary_short_code
-              ? `/s/${item.primary_short_code}`
-              : `/d/${item.app.slug}`;
+            const sharePath = `/d/${item.app.slug}`;
+            const shareHref = withBasePath(sharePath);
             const shareUrl = `${origin}${sharePath}`;
             return (
               <tr key={item.app.id}>
@@ -227,11 +227,11 @@ export function AppsPage({ user, publicUrl }: { user: User; publicUrl?: string }
                   >
                     <AppIconTile
                       name={item.app.name}
-                      iconUrl={item.app.icon_key ? `/dl/apps/${item.app.slug}/icon` : null}
+                      iconUrl={item.app.icon_key ? withBasePath(`/dl/apps/${item.app.slug}/icon`) : null}
                       size="md"
                     />
                     <div className="min-w-0">
-                      <div className="font-semibold text-[var(--st-ink)] group-hover:text-[var(--st-cobalt)] truncate">
+                      <div className="font-semibold text-[var(--st-ink)] group-hover:text-[var(--st-accent)] truncate">
                         {item.app.name}
                       </div>
                       <div className="text-xs font-mono font-normal text-[var(--st-ink-muted)] truncate">
@@ -243,15 +243,15 @@ export function AppsPage({ user, publicUrl }: { user: User; publicUrl?: string }
                 <DataCell label={t('apps.colMatrix')}>
                   <PlatformMatrixStrip item={item} />
                 </DataCell>
-                <DataCell label={t('apps.colShortLink')}>
+                <DataCell label={t('apps.colDownloadLink')}>
                   <div className="flex items-center gap-1">
                     <a
-                      href={sharePath}
+                      href={shareHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-mono text-xs text-[var(--st-cobalt)] hover:underline"
+                      className="font-mono text-xs text-[var(--st-accent)] hover:underline"
                     >
-                      {sharePath}
+                      {shareHref}
                     </a>
                     <button
                       type="button"
@@ -288,7 +288,7 @@ export function AppsPage({ user, publicUrl }: { user: User; publicUrl?: string }
                       {t('common.open')}
                     </Link>
                     <a
-                      href={sharePath}
+                      href={shareHref}
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={t('appDetail.openDownloadPage')}

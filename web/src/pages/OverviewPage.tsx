@@ -6,6 +6,7 @@ import { DataCell, ResponsiveTable } from '../components/ResponsiveTable';
 import { UploadReleaseModal } from '../components/UploadReleaseModal';
 import { useToast } from '../components/Toast';
 import { api } from '../lib/api';
+import { withBasePath } from '../lib/basePath';
 import {
   copyToClipboard,
   formatBytes,
@@ -68,7 +69,7 @@ export function OverviewPage({ user, publicUrl }: { user: User; publicUrl?: stri
       {/* Compact single-strip hairline metric bar */}
       <section
         aria-label={t('overview.title')}
-        className="st-surface rounded-xl grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[var(--st-border)]"
+        className="st-surface rounded-xl grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--st-border)]"
       >
         <div className="px-4 py-3.5">
           <p className="text-xs font-medium text-[var(--st-ink-secondary)]">{t('overview.metricApps')}</p>
@@ -89,15 +90,9 @@ export function OverviewPage({ user, publicUrl }: { user: User; publicUrl?: stri
           </p>
         </div>
         <div className="px-4 py-3.5">
-          <p className="text-xs font-medium text-[var(--st-ink-secondary)]">{t('overview.metricShortLinks')}</p>
-          <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-[var(--st-ink)]">
-            {data ? formatNumber(data.total_short_links) : '—'}
-          </p>
-        </div>
-        <div className="px-4 py-3.5 col-span-2 sm:col-span-1">
           <p className="text-xs font-medium text-[var(--st-ink-secondary)]">{t('overview.metricStorage')}</p>
           <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border border-[var(--st-border-strong)] bg-[var(--st-subtle)] font-mono text-xs font-medium text-[var(--st-ink)]">
-            <Database className="w-3.5 h-3.5 text-[var(--st-cobalt)]" />
+            <Database className="w-3.5 h-3.5 text-[var(--st-accent)]" />
             <span>{data?.storage_backend ?? '—'}</span>
           </div>
         </div>
@@ -109,7 +104,7 @@ export function OverviewPage({ user, publicUrl }: { user: User; publicUrl?: stri
           <h2 className="text-base font-semibold tracking-tight text-[var(--st-ink)]">
             {t('overview.recentReleases')}
           </h2>
-          <Link to="/apps" className="text-xs font-medium text-[var(--st-cobalt)] hover:underline">
+          <Link to="/apps" className="text-xs font-medium text-[var(--st-accent)] hover:underline">
             {t('overview.goApps')}
           </Link>
         </div>
@@ -149,7 +144,7 @@ export function OverviewPage({ user, publicUrl }: { user: User; publicUrl?: stri
                 <th scope="row">
                   <Link
                     to={`/apps/${item.app_slug}`}
-                    className="font-semibold text-[var(--st-ink)] hover:text-[var(--st-cobalt)]"
+                    className="font-semibold text-[var(--st-ink)] hover:text-[var(--st-accent)]"
                   >
                     {item.app_name}
                   </Link>
@@ -191,7 +186,7 @@ export function OverviewPage({ user, publicUrl }: { user: User; publicUrl?: stri
                       <Copy className="w-3.5 h-3.5" />
                     </button>
                     <a
-                      href={`/d/${item.app_slug}?channel=${encodeURIComponent(item.channel_slug)}`}
+                      href={withBasePath(`/d/${item.app_slug}?channel=${encodeURIComponent(item.channel_slug)}`)}
                       target="_blank"
                       rel="noopener noreferrer"
                       title={t('overview.openDownload')}

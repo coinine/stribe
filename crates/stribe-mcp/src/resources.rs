@@ -5,8 +5,8 @@ use serde_json::{Map, Value, json};
 
 use stribe_core::{AuthActor, DomainError, Platform, StribeServices};
 
-use crate::tools::{enrich_short_link, fetch_latest_platform_entries, select_best_short_link};
-use crate::urls::{app_download_page_url, release_install_urls, short_link_url};
+use crate::tools::fetch_latest_platform_entries;
+use crate::urls::{app_download_page_url, release_install_urls};
 
 /// Failure modes for MCP resource and prompt operations.
 pub(crate) enum ResourceError {
@@ -28,13 +28,13 @@ pub(crate) fn list_resources() -> Value {
             {
                 "uri": "stribe://overview",
                 "name": "Platform Overview",
-                "description": "Platform totals (apps, releases, downloads, short links, users) and recent tri-platform builds.",
+                "description": "Platform totals (apps, releases, downloads, users) and recent tri-platform builds.",
                 "mimeType": "application/json"
             },
             {
                 "uri": "stribe://apps",
                 "name": "Applications Catalog",
-                "description": "All Stribe applications accessible to the caller with latest platform summaries and short links.",
+                "description": "All Stribe applications accessible to the caller with latest platform summaries and download page URLs.",
                 "mimeType": "application/json"
             }
         ]
@@ -48,7 +48,7 @@ pub(crate) fn list_resource_templates() -> Value {
             {
                 "uriTemplate": "stribe://apps/{slug}",
                 "name": "Application Detail",
-                "description": "Detailed metadata, channels, latest builds per platform, and short links for a single app slug.",
+                "description": "Detailed metadata, channels, and latest builds per platform for a single app slug.",
                 "mimeType": "application/json"
             }
         ]
@@ -74,18 +74,12 @@ pub(crate) async fn read_resource(
             .into_iter()
             .map(|view| {
                 let download_page_url = app_download_page_url(public_url, &view.app.slug, None);
-                let primary_short_url = view
-                    .primary_short_code
-                    .as_deref()
-                    .map(|c| short_link_url(public_url, c));
                 json!({
                     "app": view.app,
                     "channels_count": view.channels_count,
                     "releases_count": view.releases_count,
                     "total_downloads": view.total_downloads,
                     "latest_by_platform": view.latest_by_platform,
-                    "primary_short_code": view.primary_short_code,
-                    "primary_short_url": primary_short_url,
                     "download_page_url": download_page_url,
                 })
             })
@@ -100,10 +94,6 @@ pub(crate) async fn read_resource(
         }
         let app = services.apps.get_app_by_slug(actor, slug).await?;
         let channels = services.apps.list_channels(actor, slug).await?;
-        let short_links = services
-            .short_links
-            .list_short_links(actor, Some(slug))
-            .await?;
         let latest_by_platform =
             fetch_latest_platform_entries(services, public_url, actor, &app.slug, None)
                 .await
@@ -113,16 +103,11 @@ pub(crate) async fn read_resource(
                     crate::tools::ToolError::UnknownTool(m) => ResourceError::NotFound(m),
                 })?;
 
-        let links_json: Vec<Value> = short_links
-            .iter()
-            .map(|l| enrich_short_link(public_url, l))
-            .collect();
         json!({
             "app": app,
             "download_page_url": app_download_page_url(public_url, slug, None),
             "channels": channels,
             "latest_by_platform": latest_by_platform,
-            "short_links": links_json,
         })
     } else {
         return Err(ResourceError::NotFound(format!(
@@ -169,7 +154,7 @@ pub(crate) fn list_prompts() -> Value {
             },
             {
                 "name": "qa_distribution_message",
-                "description": "Draft a ready-to-send QA / internal testing announcement with short link, download page, and Android/iOS/HarmonyOS install links.",
+                "description": "Draft a ready-to-send QA / internal testing announcement with the unified download page and Android/iOS/HarmonyOS install links.",
                 "arguments": [
                     {
                         "name": "app_slug",
@@ -280,16 +265,6 @@ pub(crate) async fn get_prompt(
                         )
                     })?;
 
-            let short_links = services
-                .short_links
-                .list_short_links(actor, Some(&app.slug))
-                .await?;
-            let best_short = select_best_short_link(
-                &short_links,
-                requested_channel.is_some(),
-                &target_channel.id,
-            )
-            .map(|l| short_link_url(public_url, &l.code));
             let download_page = app_download_page_url(public_url, &app.slug, requested_channel);
 
             let mut platform_lines = Vec::new();
@@ -335,12 +310,8 @@ pub(crate) async fn get_prompt(
                 platform_lines.join("\n")
             };
 
-            let short_line = best_short
-                .map(|u| format!("Short link: {u}\n"))
-                .unwrap_or_default();
-
             let prompt_text = format!(
-                "Write a concise, clear internal QA build distribution announcement in {language} suitable for Slack / WeChat / Feishu / DingTalk.\n\nApplication: {} (/{})\nChannel: {} ({})\n{short_line}Download page: {download_page}\nLatest builds:\n{builds_block}\n\nRemind iOS and HarmonyOS testers to open the link in Safari or the system browser if viewing inside WeChat/Feishu/DingTalk.",
+                "Write a concise, clear internal QA build distribution announcement in {language} suitable for Slack / WeChat / Feishu / DingTalk.\n\nApplication: {} (/{})\nChannel: {} ({})\nDownload page: {download_page}\nLatest builds:\n{builds_block}\n\nRemind iOS and HarmonyOS testers to open the link in Safari or the system browser if viewing inside WeChat/Feishu/DingTalk.",
                 app.name, app.slug, target_channel.name, target_channel.slug
             );
 

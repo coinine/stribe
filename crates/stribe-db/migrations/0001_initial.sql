@@ -123,28 +123,6 @@ CREATE INDEX IF NOT EXISTS idx_releases_created_at
 CREATE INDEX IF NOT EXISTS idx_releases_channel_id
     ON releases(channel_id);
 
-CREATE TABLE IF NOT EXISTS short_links (
-    id TEXT PRIMARY KEY NOT NULL,
-    code TEXT NOT NULL UNIQUE,
-    target_type TEXT NOT NULL CHECK (target_type IN ('app', 'channel', 'release')),
-    app_id TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
-    channel_id TEXT REFERENCES channels(id) ON DELETE SET NULL,
-    release_id TEXT REFERENCES releases(id) ON DELETE SET NULL,
-    platform_filter TEXT CHECK (platform_filter IS NULL OR platform_filter IN ('android', 'ios', 'harmony')),
-    title TEXT NOT NULL DEFAULT '',
-    password_hash TEXT,
-    expires_at TEXT,
-    click_count INTEGER NOT NULL DEFAULT 0 CHECK (click_count >= 0),
-    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
-    created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-);
-
-CREATE INDEX IF NOT EXISTS idx_short_links_app_id ON short_links(app_id);
-CREATE INDEX IF NOT EXISTS idx_short_links_app_lookup
-    ON short_links(app_id, is_active, target_type, created_at ASC);
-
 CREATE TABLE IF NOT EXISTS audit_logs (
     id TEXT PRIMARY KEY NOT NULL,
     actor_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,

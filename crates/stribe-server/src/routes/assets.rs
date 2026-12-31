@@ -1,5 +1,6 @@
-//! `routes::assets`: Embedded React SPA asset server (`rust-embed`) with server-side
-//! `<title>` and OpenGraph metadata injection for `/d/{slug}` and `/s/{code}` links.
+//! `routes::assets`: Embedded React SPA asset server (`rust-embed`) with runtime subpath
+//! (`<base href>` / `<meta name="stribe-base-path">`) injection and server-side `<title>` /
+//! OpenGraph metadata injection for `/d/{slug}` links.
 
 use axum::extract::State;
 use axum::http::{StatusCode, Uri, header};
@@ -44,8 +45,9 @@ pub async fn serve_spa(State(state): State<AppState>, uri: Uri) -> Response {
         }
     }
 
-    // SPA fallback: inject dynamic title & OpenGraph cards for `/d/:slug` and `/s/:code`
-    // so WeChat / DingTalk / Feishu link previews show the real App name & icon.
+    // SPA fallback: inject runtime base path (supports root `/` and subdirectories like `/stribe/`)
+    // plus dynamic title & OpenGraph cards for `/d/:slug` so WeChat / DingTalk / Feishu previews
+    // show the real App name & icon.
     let Some(index_file) = WebAssets::get("index.html") else {
         return (
             StatusCode::SERVICE_UNAVAILABLE,
@@ -54,6 +56,8 @@ pub async fn serve_spa(State(state): State<AppState>, uri: Uri) -> Response {
             .into_response();
     };
     let mut html = String::from_utf8_lossy(&index_file.data).into_owned();
+    let base_path = state.config.base_path();
+    inject_base_tags(&mut html, &base_path);
 
     if let Some(meta) = resolve_og_meta(&state, raw_path).await {
         let escaped_title = html_escape(&meta.title);
@@ -83,6 +87,47 @@ pub async fn serve_spa(State(state): State<AppState>, uri: Uri) -> Response {
     ([(header::CACHE_CONTROL, "no-cache")], Html(html)).into_response()
 }
 
+/// Inject `<base href="...">` and `<meta name="stribe-base-path" content="...">` into `index.html`,
+/// replacing existing tags regardless of Vite minification format.
+fn inject_base_tags(html: &mut String, base_path: &str) {
+    let base_href = if base_path.is_empty() {
+        "/".to_string()
+    } else {
+        format!("{base_path}/")
+    };
+    let base_tag = format!(r#"<base href="{}" />"#, html_escape(&base_href));
+    let meta_tag = format!(
+        r#"<meta name="stribe-base-path" content="{}" />"#,
+        html_escape(base_path)
+    );
+
+    if !replace_tag(html, "<base ", &base_tag) {
+        insert_after_head(html, &base_tag);
+    }
+    if !replace_tag(html, r#"<meta name="stribe-base-path""#, &meta_tag) {
+        insert_after_head(html, &meta_tag);
+    }
+}
+
+fn replace_tag(html: &mut String, prefix: &str, replacement: &str) -> bool {
+    let Some(start) = html.find(prefix) else {
+        return false;
+    };
+    let Some(end_rel) = html[start..].find('>') else {
+        return false;
+    };
+    let end = start + end_rel + 1;
+    html.replace_range(start..end, replacement);
+    true
+}
+
+fn insert_after_head(html: &mut String, snippet: &str) {
+    if let Some(idx) = html.find("<head>") {
+        let pos = idx + "<head>".len();
+        html.insert_str(pos, &format!("\n    {snippet}"));
+    }
+}
+
 struct OgMeta {
     title: String,
     description: String,
@@ -110,32 +155,6 @@ async fn resolve_og_meta(state: &AppState, path: &str) -> Option<OgMeta> {
             title: format!("{} — Stribe", app.name),
             description: if app.description.is_empty() {
                 format!("Download {} for Android, iOS, and HarmonyOS", app.name)
-            } else {
-                app.description
-            },
-            image_url,
-        });
-    }
-    if let Some(code) = path
-        .strip_prefix("s/")
-        .map(|s| s.split('/').next().unwrap_or(""))
-    {
-        if code.is_empty() {
-            return None;
-        }
-        let (link, app) = state
-            .services
-            .short_links
-            .resolve_public_code(code)
-            .await
-            .ok()?;
-        let image_url = app
-            .icon_key
-            .map(|_| format!("{}/dl/apps/{}/icon", state.config.public_url, app.slug));
-        return Some(OgMeta {
-            title: format!("{} — Stribe", link.title),
-            description: if app.description.is_empty() {
-                format!("Install {} via Stribe", app.name)
             } else {
                 app.description
             },

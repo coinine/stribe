@@ -1,7 +1,8 @@
 //! End-to-end HTTP integration tests exercising the complete Stribe stack:
 //! Bootstrap -> Scoped API Token -> Create App -> Tri-Platform Upload (APK/IPA/HAP) ->
-//! Public Distribution API -> iOS manifest.plist -> HarmonyOS manifest.json5 ->
-//! Password-Protected Short Link + Signed OTA Download -> OG-injected SPA -> MCP JSON-RPC.
+//! Public Distribution API (with channel/platform/release query filters) ->
+//! iOS manifest.plist -> HarmonyOS manifest.json5 -> Password-Protected App Unlock ->
+//! OG-injected SPA (root and subpath) -> MCP JSON-RPC.
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
@@ -15,11 +16,15 @@ use tower::ServiceExt;
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
-async fn setup_router() -> (axum::Router, tempfile::TempDir) {
+async fn setup_router_with_url(public_url: &str) -> (axum::Router, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();
+    let origin = url::Url::parse(public_url)
+        .unwrap()
+        .origin()
+        .ascii_serialization();
     let cfg = ServerConfig {
         bind_addr: "127.0.0.1:0".to_string(),
-        public_url: "https://apps.company.internal".to_string(),
+        public_url: public_url.trim_end_matches('/').to_string(),
         database_url: format!(
             "sqlite://{}?mode=rwc",
             dir.path().join("stribe.db").display()
@@ -37,7 +42,7 @@ async fn setup_router() -> (axum::Router, tempfile::TempDir) {
         download_mode: DownloadMode::Proxy,
         presign_ttl: std::time::Duration::from_secs(3600),
         cookie_secure: false,
-        allowed_origins: vec!["https://apps.company.internal".to_string()],
+        allowed_origins: vec![origin],
         max_upload_bytes: 50 * 1024 * 1024,
         bootstrap_admin_username: None,
         bootstrap_admin_password: None,
@@ -45,6 +50,10 @@ async fn setup_router() -> (axum::Router, tempfile::TempDir) {
     };
     let state = AppState::initialize(cfg).await.unwrap();
     (build_router(state), dir)
+}
+
+async fn setup_router() -> (axum::Router, tempfile::TempDir) {
+    setup_router_with_url("https://apps.company.internal").await
 }
 
 async fn read_json(resp: axum::response::Response) -> Value {
@@ -188,7 +197,7 @@ async fn full_tri_platform_distribution_and_mcp_lifecycle() {
                 .body(Body::from(
                     json!({
                         "name": "CI & MCP Bot",
-                        "scopes": ["apps:read", "apps:write", "releases:read", "releases:write", "shortlinks:write", "mcp"]
+                        "scopes": ["apps:read", "apps:write", "releases:read", "releases:write", "mcp"]
                     })
                     .to_string(),
                 ))
@@ -223,7 +232,7 @@ async fn full_tri_platform_distribution_and_mcp_lifecycle() {
     assert_eq!(resp.status(), StatusCode::CREATED);
     let app_json = read_json(resp).await;
     assert_eq!(app_json["app"]["slug"], "acme-mobile");
-    assert_eq!(app_json["short_link"]["code"], "acme-mobile");
+    assert!(app_json.get("short_link").is_none());
 
     // 4. Upload iOS .ipa via multipart/form-data
     let ipa_bytes = build_synthetic_ipa();
@@ -363,20 +372,48 @@ async fn full_tri_platform_distribution_and_mcp_lifecycle() {
         1
     );
 
-    // 10. Verify password-protected short link unlock flow
+    // 10. Verify query-param platform filter & password-protected app unlock flow
     let resp = router
         .clone()
         .oneshot(
-            Request::post("/api/v1/short-links")
+            Request::get("/api/v1/public/apps/acme-mobile?platform=ios")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let ios_only = read_json(resp).await;
+    assert_eq!(ios_only["platform_filter"], "ios");
+    assert!(ios_only["latest_by_platform"]["ios"].is_object());
+    assert!(ios_only["latest_by_platform"]["harmony"].is_null());
+
+    // Pin to a single release via ?release=
+    let resp = router
+        .clone()
+        .oneshot(
+            Request::get(format!("/api/v1/public/apps/acme-mobile?release={hap_id}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let pinned = read_json(resp).await;
+    assert_eq!(pinned["pinned_release_id"], hap_id);
+    assert_eq!(pinned["releases"].as_array().unwrap().len(), 1);
+    assert_eq!(pinned["releases"][0]["release"]["id"], hap_id);
+
+    let resp = router
+        .clone()
+        .oneshot(
+            Request::post("/api/v1/apps")
                 .header(header::CONTENT_TYPE, "application/json")
                 .header(header::AUTHORIZATION, &bearer)
                 .body(Body::from(
                     json!({
-                        "app_slug": "acme-mobile",
-                        "code": "vip-ios",
-                        "target_type": "app",
-                        "platform_filter": "ios",
-                        "password": "qa-secret-pass"
+                        "name": "Acme Protected",
+                        "slug": "acme-protected",
+                        "visibility": "password",
+                        "download_password": "qa-secret-pass"
                     })
                     .to_string(),
                 ))
@@ -389,7 +426,7 @@ async fn full_tri_platform_distribution_and_mcp_lifecycle() {
     let resp = router
         .clone()
         .oneshot(
-            Request::get("/api/v1/public/short/vip-ios")
+            Request::get("/api/v1/public/apps/acme-protected")
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -398,7 +435,7 @@ async fn full_tri_platform_distribution_and_mcp_lifecycle() {
     let locked = read_json(resp).await;
     assert_eq!(locked["locked"], true);
     assert_eq!(locked["lock_reason"], "password");
-    assert_eq!(locked["app"]["name"], "Acme Mobile");
+    assert_eq!(locked["app"]["name"], "Acme Protected");
 
     let resp = router
         .clone()
@@ -408,7 +445,7 @@ async fn full_tri_platform_distribution_and_mcp_lifecycle() {
                 .header(header::ORIGIN, "https://apps.company.internal")
                 .body(Body::from(
                     json!({
-                        "short_code": "vip-ios",
+                        "app_slug": "acme-protected",
                         "password": "qa-secret-pass"
                     })
                     .to_string(),
@@ -429,7 +466,7 @@ async fn full_tri_platform_distribution_and_mcp_lifecycle() {
     let resp = router
         .clone()
         .oneshot(
-            Request::get("/api/v1/public/short/vip-ios")
+            Request::get("/api/v1/public/apps/acme-protected")
                 .header(header::COOKIE, cookie_header)
                 .body(Body::empty())
                 .unwrap(),
@@ -438,9 +475,8 @@ async fn full_tri_platform_distribution_and_mcp_lifecycle() {
         .unwrap();
     let unlocked = read_json(resp).await;
     assert_eq!(unlocked["locked"], false);
-    assert_eq!(unlocked["platform_filter"], "ios");
 
-    // 11. Verify SPA OG tag injection on /d/acme-mobile
+    // 11. Verify SPA base tags + OG tag injection on /d/acme-mobile
     let resp = router
         .clone()
         .oneshot(Request::get("/d/acme-mobile").body(Body::empty()).unwrap())
@@ -448,6 +484,8 @@ async fn full_tri_platform_distribution_and_mcp_lifecycle() {
         .unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
     let html = read_text(resp).await;
+    assert!(html.contains(r#"<base href="/" />"#));
+    assert!(html.contains(r#"<meta name="stribe-base-path" content="" />"#));
     assert!(html.contains("Acme Mobile — Stribe"));
     assert!(html.contains("og:title"));
 
@@ -479,6 +517,178 @@ async fn full_tri_platform_distribution_and_mcp_lifecycle() {
     assert_eq!(mcp_resp["id"], 42);
     assert!(mcp_resp["error"].is_null());
     let content_text = mcp_resp["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(content_text.contains("https://apps.company.internal/d/acme-mobile"));
     assert!(content_text.contains("itms-services://"));
     assert!(content_text.contains("store://enterprise/manifest"));
+}
+
+#[tokio::test]
+async fn subpath_deployment_scopes_routes_cookies_html_base_and_ota_urls() {
+    let (router, _dir) = setup_router_with_url("https://apps.company.internal/stribe/").await;
+
+    // 1. Root health probes remain accessible
+    let resp = router
+        .clone()
+        .oneshot(Request::get("/healthz").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+
+    // 2. SPA entry works both with and without trailing slash and injects base path metadata
+    let mut first_asset_path = None;
+    for path in ["/stribe", "/stribe/", "/stribe/apps"] {
+        let resp = router
+            .clone()
+            .oneshot(Request::get(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK, "path={path}");
+        let html = read_text(resp).await;
+        assert!(html.contains(r#"<base href="/stribe/" />"#), "path={path}");
+        assert!(
+            html.contains(r#"<meta name="stribe-base-path" content="/stribe" />"#),
+            "path={path}"
+        );
+        if first_asset_path.is_none() {
+            if let Some(start) = html.find(r#"src="./assets/"#) {
+                let rest = &html[start + r#"src="./"#.len()..];
+                if let Some(end) = rest.find('"') {
+                    first_asset_path = Some(format!("/stribe/{}", &rest[..end]));
+                }
+            }
+        }
+    }
+    let asset_url = first_asset_path.expect("expected relative ./assets/ script tag in index.html");
+    let asset_resp = router
+        .clone()
+        .oneshot(Request::get(&asset_url).body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(asset_resp.status(), StatusCode::OK, "asset={asset_url}");
+
+    // 3. Bootstrap under subpath scopes session cookie to Path=/stribe
+    let resp = router
+        .clone()
+        .oneshot(
+            Request::post("/stribe/api/v1/auth/bootstrap")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::ORIGIN, "https://apps.company.internal")
+                .body(Body::from(
+                    json!({
+                        "username": "admin",
+                        "password": "AdminPassword#2026"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    let set_cookie = resp
+        .headers()
+        .get(header::SET_COOKIE)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_string();
+    assert!(set_cookie.contains("Path=/stribe"), "cookie={set_cookie}");
+    let session_pair = set_cookie.split(';').next().unwrap().to_string();
+
+    // 4. Create app & upload iOS/HarmonyOS under /stribe
+    let resp = router
+        .clone()
+        .oneshot(
+            Request::post("/stribe/api/v1/apps")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::ORIGIN, "https://apps.company.internal")
+                .header(header::COOKIE, &session_pair)
+                .body(Body::from(
+                    json!({
+                        "name": "Subpath App",
+                        "slug": "subpath-app"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::CREATED);
+
+    let ipa_bytes = build_synthetic_ipa();
+    let boundary = "STRIBE_SUBPATH_IPA";
+    let body = build_multipart(boundary, "release", "subpath ios", "Sub.ipa", &ipa_bytes);
+    let resp = router
+        .clone()
+        .oneshot(
+            Request::post("/stribe/api/v1/apps/subpath-app/releases")
+                .header(header::ORIGIN, "https://apps.company.internal")
+                .header(header::COOKIE, &session_pair)
+                .header(
+                    header::CONTENT_TYPE,
+                    format!("multipart/form-data; boundary={boundary}"),
+                )
+                .body(Body::from(body))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    let ios_rel = read_json(resp).await;
+    let ios_id = ios_rel["release"]["id"].as_str().unwrap().to_string();
+    assert_eq!(
+        ios_rel["install_urls"]["download_page_url"],
+        "https://apps.company.internal/stribe/d/subpath-app"
+    );
+    assert_eq!(
+        ios_rel["install_urls"]["ios_manifest_url"],
+        format!("https://apps.company.internal/stribe/ota/ios/{ios_id}/manifest.plist")
+    );
+
+    // 5. Manifest & OG page include /stribe prefix cleanly
+    let resp = router
+        .clone()
+        .oneshot(
+            Request::get(format!("/stribe/ota/ios/{ios_id}/manifest.plist"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let plist = read_text(resp).await;
+    assert!(plist.contains(&format!(
+        "https://apps.company.internal/stribe/dl/{ios_id}/package"
+    )));
+
+    let resp = router
+        .clone()
+        .oneshot(
+            Request::get("/stribe/d/subpath-app")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let html = read_text(resp).await;
+    assert!(html.contains("Subpath App — Stribe"));
+    assert!(html.contains(r#"<base href="/stribe/" />"#));
+
+    // 6. Subpath API status & OpenAPI server URL carry /stribe
+    let resp = router
+        .clone()
+        .oneshot(
+            Request::get("/stribe/api/v1/openapi.json")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let spec = read_json(resp).await;
+    assert_eq!(
+        spec["servers"][0]["url"],
+        "https://apps.company.internal/stribe"
+    );
 }

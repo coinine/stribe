@@ -7,7 +7,7 @@ use axum_extra::extract::CookieJar;
 use serde::{Deserialize, Serialize};
 use stribe_core::{
     App, AppMemberDetail, AppRole, AppSummaryView, AppVisibility, Channel, PlatformLatestSummary,
-    PlatformOverview, ShortLink,
+    PlatformOverview,
     services::{CreateAppInput, UpdateAppInput},
 };
 
@@ -53,7 +53,6 @@ pub struct CreateAppRequest {
 pub struct CreateAppResponse {
     pub app: App,
     pub channels: Vec<Channel>,
-    pub short_link: ShortLink,
 }
 
 pub async fn create_app(
@@ -64,7 +63,7 @@ pub async fn create_app(
 ) -> Result<(StatusCode, Json<CreateAppResponse>), ApiError> {
     let (actor, _) = require_auth(&state, &headers, &jar, &Method::POST).await?;
     let ip = extract_client_ip(&headers);
-    let (app, channels, short_link) = state
+    let (app, channels) = state
         .services
         .apps
         .create_app(
@@ -81,11 +80,7 @@ pub async fn create_app(
         .await?;
     Ok((
         StatusCode::CREATED,
-        Json(CreateAppResponse {
-            app,
-            channels,
-            short_link,
-        }),
+        Json(CreateAppResponse { app, channels }),
     ))
 }
 
@@ -93,7 +88,6 @@ pub async fn create_app(
 pub struct AppDetailResponse {
     pub app: App,
     pub channels: Vec<Channel>,
-    pub short_links: Vec<ShortLink>,
     pub latest_by_platform: Vec<PlatformLatestSummary>,
 }
 
@@ -106,11 +100,6 @@ pub async fn get_app(
     let (actor, _) = require_auth(&state, &headers, &jar, &Method::GET).await?;
     let app = state.services.apps.get_app_by_slug(&actor, &slug).await?;
     let channels = state.services.apps.list_channels(&actor, &slug).await?;
-    let short_links = state
-        .services
-        .short_links
-        .list_short_links(&actor, Some(&slug))
-        .await?;
     let latest_by_platform = state
         .db
         .release_repo()
@@ -119,7 +108,6 @@ pub async fn get_app(
     Ok(Json(AppDetailResponse {
         app,
         channels,
-        short_links,
         latest_by_platform,
     }))
 }

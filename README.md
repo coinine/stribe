@@ -2,7 +2,7 @@
 
 **Stribe** is a minimal, production-grade, self-hosted internal App Distribution Platform written in **Rust**.
 
-Built for engineering teams distributing **Android (`.apk`)**, **iOS (`.ipa`)**, and **HarmonyOS NEXT (`.hap` / `.app`)** builds internally — with **SQLite** metadata, **S3-compatible object storage** (Aliyun OSS, Tencent COS, MinIO, Cloudflare R2, AWS S3), **short links**, **scoped API tokens**, and native **MCP (Model Context Protocol)** AI support — packaged into a single low-memory binary and container.
+Built for engineering teams distributing **Android (`.apk`)**, **iOS (`.ipa`)**, and **HarmonyOS NEXT (`.hap` / `.app`)** builds internally — with **SQLite** metadata, **S3-compatible object storage** (Aliyun OSS, Tencent COS, MinIO, Cloudflare R2, AWS S3), **scoped API tokens**, and native **MCP (Model Context Protocol)** AI support — packaged into a single low-memory binary and container.
 
 > [简体中文文档](./README.zh-CN.md) · [Official Website & Docs](https://coinine.github.io/stribe-web/) · Licensed under **Apache 2.0**
 
@@ -10,7 +10,8 @@ Built for engineering teams distributing **Android (`.apk`)**, **iOS (`.ipa`)**,
 
 ## Why Stribe?
 
-- **One App, Three Platforms**: Manage Android `.apk`, iOS `.ipa`, and HarmonyOS `.hap` builds under one App and one short link (`/s/{code}` or `/d/{slug}`), with automatic OS detection, platform switching tabs, and permanent build history.
+- **One App, Three Platforms**: Manage Android `.apk`, iOS `.ipa`, and HarmonyOS `.hap` builds under one App and one unified URL (`/d/{slug}`, with optional `?channel=&platform=&release=`), with automatic OS detection, platform switching tabs, and permanent build history.
+- **Root or Subpath Deployment**: Works identically at root domain (`https://apps.example.com`) or under a subdirectory (`https://example.com/stribe`) solely via `STRIBE_PUBLIC_URL` — one compiled binary, no rebuild needed.
 - **Native Tri-Platform OTA & Parsing (Pure Rust)**:
   - **Android**: Binary AXML `AndroidManifest.xml` decoding (package, `versionName`, `versionCode`, `minSdk`/`targetSdk`, ABIs, icon).
   - **iOS**: `Info.plist`, `embedded.mobileprovision` inspection (Enterprise / Ad-Hoc / Development, team, expiry, UDIDs), Apple `CgBI` PNG icon un-swizzling, and dynamic `manifest.plist` (`itms-services://`).
@@ -18,7 +19,7 @@ Built for engineering teams distributing **Android (`.apk`)**, **iOS (`.ipa`)**,
 - **SQLite WAL + S3-Compatible Storage**: Zero external database servers to maintain. Package binaries stream directly to a temporary file and on to **Aliyun OSS**, **Tencent COS**, **MinIO**, **Cloudflare R2**, or **AWS S3** (with local filesystem fallback for development) — keeping RSS memory tiny even for 500 MB IPAs.
 - **Enterprise Auth & RBAC**: First-run admin bootstrap, Argon2id password hashing, opaque SHA-256 hashed session cookies (24h sliding / 30d remember-me), `Origin`/`Sec-Fetch-Site` CSRF guard, global roles (`admin`, `maintainer`, `viewer`), per-app membership (`owner`, `maintainer`, `viewer`), and optional download page password protection.
 - **AI-Friendly & MCP Native**:
-  - Built-in **MCP Server** over Streamable HTTP (`POST /mcp`) and stdio (`stribe mcp`) with 15 tools, resources, and prompts.
+  - Built-in **MCP Server** over Streamable HTTP (`POST /mcp`) and stdio (`stribe mcp`) with 12 tools, resources, and prompts.
   - **OpenAPI 3.1** (`/api/v1/openapi.json`), **`/llms.txt`**, and structured `{ error: { code, message, hint } }` responses.
 - **Zero-CDN Responsive Console & Mobile Download Page**: Embedded React + Tailwind v4 + shadcn-inspired console with Simplified Chinese (`zh-CN`) / English (`en-US`), Light / Dark / System themes, client-side SVG QR codes, and WeChat/DingTalk in-app browser open-in-Safari/browser guidance.
 

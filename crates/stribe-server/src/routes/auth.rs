@@ -72,10 +72,12 @@ pub async fn bootstrap(
         .auth
         .login(&req.username, &req.password, true, ip, ua)
         .await?;
+    let cookie_path = state.config.cookie_path();
     let cookie = build_session_cookie(
         login.plaintext_session_token,
         true,
         state.config.cookie_secure,
+        &cookie_path,
     );
     Ok((
         StatusCode::CREATED,
@@ -107,10 +109,12 @@ pub async fn login(
         .auth
         .login(&req.username, &req.password, req.remember_me, ip, ua)
         .await?;
+    let cookie_path = state.config.cookie_path();
     let cookie = build_session_cookie(
         res.plaintext_session_token,
         req.remember_me,
         state.config.cookie_secure,
+        &cookie_path,
     );
     Ok((jar.add(cookie), Json(UserResponse { user: res.user })))
 }
@@ -126,9 +130,13 @@ pub async fn logout(
             let _ = state.services.auth.logout(&sid).await;
         }
     }
+    let cookie_path = state.config.cookie_path();
     Ok((
         StatusCode::NO_CONTENT,
-        jar.add(build_clear_session_cookie(state.config.cookie_secure)),
+        jar.add(build_clear_session_cookie(
+            state.config.cookie_secure,
+            &cookie_path,
+        )),
     ))
 }
 

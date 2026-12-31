@@ -151,15 +151,6 @@ impl Policy {
         Self::check_app_write_role(actor, app, membership)
     }
 
-    pub fn can_write_short_links(
-        actor: &AuthActor,
-        app: &App,
-        membership: Option<&AppMember>,
-    ) -> DomainResult<()> {
-        Self::require_scope(actor, TokenScope::ShortLinksWrite)?;
-        Self::check_app_write_role(actor, app, membership)
-    }
-
     pub fn can_use_mcp(actor: &AuthActor) -> DomainResult<()> {
         Self::require_scope(actor, TokenScope::Mcp)
     }
